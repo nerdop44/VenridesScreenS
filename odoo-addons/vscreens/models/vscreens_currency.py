@@ -32,7 +32,31 @@ def _parse_rate(html):
         return None
 
 
-def get_bcv_rate(env, allow_network=False):
+def _sync_odoo_ves_rate(env, rate):
+    """Sincroniza la tasa BCV vigente en res.currency.rate (VES) para hoy."""
+    if not rate or rate <= 0:
+        return
+    ves = env["res.currency"].sudo().search([("name", "in", ("VES", "VEF"))], limit=1)
+    if not ves:
+        return
+    today = fields.Date.context_today(env.user)
+    Rate = env["res.currency.rate"].sudo()
+    existing = Rate.search(
+        [("currency_id", "=", ves.id), ("name", "=", today), ("company_id", "=", env.company.id)],
+        limit=1,
+    )
+    if existing:
+        existing.write({"rate": rate})
+    else:
+        Rate.create({
+            "currency_id": ves.id,
+            "name": today,
+            "rate": rate,
+            "company_id": env.company.id,
+        })
+
+
+def get_bcv_rate(env, allow_network=False, force=False):
     icp = env["ir.config_parameter"].sudo()
     cached = icp.get_str(ICP_RATE, default="")
     updated = icp.get_str(ICP_UPDATED, default="")
@@ -44,7 +68,7 @@ def get_bcv_rate(env, allow_network=False):
     if not allow_network:
         return cached_rate or 0.0
 
-    if cached_rate and updated:
+    if not force and cached_rate and updated:
         try:
             if datetime.fromisoformat(updated).date() == datetime.now().date():
                 return cached_rate
@@ -74,6 +98,7 @@ def get_bcv_rate(env, allow_network=False):
         if rate:
             icp.set_str(ICP_RATE, str(rate))
             icp.set_str(ICP_UPDATED, datetime.now().isoformat())
+            _sync_odoo_ves_rate(env, rate)
             return rate
     except Exception as exc:
         _logger.warning("No se pudo obtener la tasa BCV: %s", exc)
@@ -91,6 +116,6 @@ class VScreenSCurrency(models.AbstractModel):
 
     @api.model
     def cron_refresh_bcv(self):
-        rate = get_bcv_rate(self.env, allow_network=True)
-        _logger.info("Tasa BCV actualizada: %s", rate)
+        rate = get_bcv_rate(self.env, allow_network=True, force=True)
+        _logger.info("Tasa BCV actualizada (sistema + TV): %s", rate)
         return rate

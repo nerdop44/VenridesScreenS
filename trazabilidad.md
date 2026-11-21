@@ -85,6 +85,10 @@
 - [x] **Creador de Temas (Colores + Buscador de Texturas + Revertir), Wizard Catálogo Odoo, Cache-Busting TV y Sync Push (2026-11-20):**
   - `odoo-addons/vscreens`: vistas propias `list`/`form` para `vscreens.theme` con `widget="color"` y `texture_preset` (buscador de texturas); `previous_design_snapshot` + botón `action_restore_previous_design` (*Regresar al Tema / Colores Anteriores*) en `vscreens.company`; Wizard `vscreens.odoo.sync.wizard` al pulsar *Traer Catálogo de Productos* clasificando productos en `new`, `updated` y `existing`; `action_push_config` fuerza `_sync_all_visual_to_json()` antes de incrementar `config_version`.
   - `frontend-tv`: incrementado `?v=4.3` en `index.html` (y limpiados `</script>` duplicados) para forzar descarga de `styles.css` y `client.js` actualizados en el TV real.
+- [x] **Tasa BCV 01:00 AM (Sistema + TV), Usuario `cliente1` y Correo `info.vscreens@inverpave.com` (2026-11-21):**
+  - `vscreens_currency.py`: `cron_refresh_bcv()` ahora usa `force=True` y sincroniza tanto `vscreens.bcv_rate` (TV) como `res.currency.rate` (VES en Odoo) con la tasa publicada en `bcv.org.ve` (incluyendo tasas publicadas en viernes/fines de semana/lunes bancarios).
+  - Cron `VScreenS: actualizar tasa BCV` programado a las `01:00 AM` VET (`05:00:00` UTC).
+  - Asignada contraseña `1234` a `cliente1` en `res.users` y configurado correo predeterminado `info.vscreens@inverpave.com` (salida SMTP + entrada IMAP + parámetros `mail.default.from` / `mail.catchall.*` + `res.company.email`).
 
 ### Pendientes Operativos (Requieren acción en VPS / Entorno Android)
 1. **Rotar credenciales externas:** contraseña `admin` de Odoo, App Password SMTP (`info.vscreens@inverpave.com`), tokens de Uptime Kuma (y cargarlos en `/opt/vscreens/.env`).
