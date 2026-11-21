@@ -2343,6 +2343,36 @@
             showSoundToggle();
         }, { once: true });
 
+        var handleAppResume = function () {
+            if (document.hidden) return;
+            syncSoundButtonUI();
+            showSoundToggle();
+            if (state.currentKind === "youtube" && state.player && state.playerReady) {
+                try {
+                    if (!state.muted) {
+                        state.player.unMute();
+                        state.player.setVolume(100);
+                    }
+                    state.player.playVideo();
+                } catch (e) {}
+            } else if (state.currentKind === "direct") {
+                var fp = $("file-player");
+                if (fp && fp.paused) {
+                    fp.muted = state.muted;
+                    fp.play().catch(function () {
+                        state.muted = true;
+                        fp.muted = true;
+                        syncSoundButtonUI();
+                        showSoundToggle();
+                        fp.play().catch(function () {});
+                    });
+                }
+            }
+        };
+        document.addEventListener("visibilitychange", handleAppResume);
+        window.addEventListener("focus", handleAppResume);
+        window.addEventListener("vscreens:app_resumed", handleAppResume);
+
         window.addEventListener("message", function (event) {
             if (!previewCompanyId) return;
             var origin = String(event.origin || "");

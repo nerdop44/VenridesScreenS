@@ -3,6 +3,8 @@ package com.vscreens.tv;
 import android.app.SearchManager;
 import android.content.Intent;
 import android.graphics.Color;
+import android.media.session.MediaSession;
+import android.media.session.PlaybackState;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -38,6 +40,7 @@ public class MainActivity extends BridgeActivity {
     private static final int REQ_VOICE_SEARCH = 4102;
 
     private WebView youtubeTvWebView = null;
+    private MediaSession mediaSession = null;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     @Override
@@ -54,7 +57,67 @@ public class MainActivity extends BridgeActivity {
             }
         });
 
+        setupMediaSession();
         handleSearchIntent(getIntent());
+    }
+
+    private void setupMediaSession() {
+        try {
+            mediaSession = new MediaSession(this, "VScreenSTV");
+            mediaSession.setFlags(
+                MediaSession.FLAG_HANDLES_MEDIA_BUTTONS | MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS
+            );
+            mediaSession.setCallback(new MediaSession.Callback() {
+                @Override
+                public void onPlayFromSearch(String query, Bundle extras) {
+                    if (query != null && !query.trim().isEmpty()) {
+                        final String targetUrl = "https://www.youtube.com/tv#/results?search_query=" + Uri.encode(query.trim());
+                        openYouTubeTVInternal(0, 0, 0, 0, targetUrl);
+                    } else {
+                        launchInAppVoiceSearch();
+                    }
+                }
+            });
+            PlaybackState state = new PlaybackState.Builder()
+                .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_FROM_SEARCH)
+                .setState(PlaybackState.STATE_PLAYING, 0, 1.0f)
+                .build();
+            mediaSession.setPlaybackState(state);
+            mediaSession.setActive(true);
+        } catch (Exception ignored) {
+        }
+    }
+
+    @Override
+    public boolean onSearchRequested() {
+        launchInAppVoiceSearch();
+        return true;
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        enterImmersiveMode();
+        if (mediaSession != null) {
+            mediaSession.setActive(true);
+        }
+        if (this.bridge != null && this.bridge.getWebView() != null) {
+            this.bridge.getWebView().evaluateJavascript(
+                "window.dispatchEvent(new CustomEvent('vscreens:app_resumed'))", null
+            );
+        }
+    }
+
+    @Override
+    public void onDestroy() {
+        if (mediaSession != null) {
+            try {
+                mediaSession.setActive(false);
+                mediaSession.release();
+            } catch (Exception ignored) {}
+            mediaSession = null;
+        }
+        super.onDestroy();
     }
 
     @Override
