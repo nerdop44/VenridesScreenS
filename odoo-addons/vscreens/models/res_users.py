@@ -78,11 +78,18 @@ class ResUsers(models.Model):
 
     def api_dict(self):
         self.ensure_one()
+        effective_role = self.vscreens_role or "operador_empresa"
+        if self.has_group("vscreens.group_vscreens_master"):
+            effective_role = "admin_master"
+        elif self.has_group("vscreens.group_vscreens_company_admin"):
+            effective_role = "admin_empresa"
+        elif self.has_group("vscreens.group_vscreens_basic"):
+            effective_role = "user_basic"
         return {
             "id": self.id,
             "username": self.login,
-            "is_admin": self.vscreens_is_master,
-            "role": self.vscreens_role,
+            "is_admin": self.vscreens_is_master or effective_role == "admin_master",
+            "role": effective_role,
             "permissions": self.vscreens_permissions or {},
             "company_id": self.vscreens_company_id.id if self.vscreens_company_id else None,
             "must_change_password": self.vscreens_must_change_password,

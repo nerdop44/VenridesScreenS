@@ -39,6 +39,8 @@
         cuedId: null,
         driveTimer: null,
         preloadTimer: null,
+        ytPreloader: null,
+        ytPreloaderReady: false,
         scheduledLastPlayed: {},
         sidebarSignature: "",
         lastPlaylist: [],
@@ -1567,6 +1569,26 @@
             } else if (next.kind === "youtube" && next.id) {
                 var img = new Image();
                 img.src = "https://i.ytimg.com/vi/" + next.id + "/hqdefault.jpg";
+                if (window.YT && window.YT.Player && $("yt-preloader")) {
+                    try {
+                        if (!state.ytPreloader) {
+                            state.ytPreloader = new window.YT.Player("yt-preloader", {
+                                width: "1",
+                                height: "1",
+                                videoId: next.id,
+                                playerVars: { autoplay: 0, controls: 0, mute: 1, playsinline: 1 },
+                                events: {
+                                    onReady: function (ev) {
+                                        state.ytPreloaderReady = true;
+                                        try { ev.target.mute(); ev.target.cueVideoById({ videoId: next.id }); } catch (e) {}
+                                    }
+                                }
+                            });
+                        } else if (state.ytPreloaderReady && state.ytPreloader.cueVideoById) {
+                            state.ytPreloader.cueVideoById({ videoId: next.id });
+                        }
+                    } catch (e) {}
+                }
             }
         };
 
@@ -1574,8 +1596,13 @@
         if (state.currentKind === "direct" && filePlayer && isFinite(filePlayer.duration) && filePlayer.duration > 25) {
             var delayMs = Math.max(1000, (filePlayer.duration - 20) * 1000);
             state.preloadTimer = window.setTimeout(triggerPreload, delayMs);
+        } else if (state.currentKind === "youtube" && state.playerReady && state.player && state.player.getDuration) {
+            var ytDur = 0;
+            try { ytDur = Number(state.player.getDuration() || 0); } catch (e) {}
+            var ytDelay = ytDur > 35 ? Math.max(4000, (ytDur - 30) * 1000) : 5000;
+            state.preloadTimer = window.setTimeout(triggerPreload, ytDelay);
         } else {
-            state.preloadTimer = window.setTimeout(triggerPreload, 4000);
+            state.preloadTimer = window.setTimeout(triggerPreload, 5000);
         }
     }
 

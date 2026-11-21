@@ -2501,7 +2501,7 @@ const OperatorView = ({ company, token, onLogout }) => {
                 <div style={{ marginTop: '2rem', borderTop: '1px solid var(--border-color)', paddingTop: '1rem' }}>
                     <h4>Previsualización TV</h4>
                     <iframe
-                        src={`${TV_URL}/?preview=${company?.id}`}
+                        src={`${TV_URL}/?preview=${company?.id}${company?.preview_token ? `&pt=${encodeURIComponent(company.preview_token)}` : ''}`}
                         style={{ width: '100%', height: '400px', border: 'none', borderRadius: '12px', background: '#000' }}
                         title="TV Preview"
                     />

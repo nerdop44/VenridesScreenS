@@ -89,6 +89,11 @@
   - `vscreens_currency.py`: `cron_refresh_bcv()` ahora usa `force=True` y sincroniza tanto `vscreens.bcv_rate` (TV) como `res.currency.rate` (VES en Odoo) con la tasa publicada en `bcv.org.ve` (incluyendo tasas publicadas en viernes/fines de semana/lunes bancarios).
   - Cron `VScreenS: actualizar tasa BCV` programado a las `01:00 AM` VET (`05:00:00` UTC).
   - Asignada contraseña `1234` a `cliente1` en `res.users` y configurado correo predeterminado `info.vscreens@inverpave.com` (salida SMTP + entrada IMAP + parámetros `mail.default.from` / `mail.catchall.*` + `res.company.email`).
+- [x] **Rol efectivo de Administrador Empresa (`cliente1`), Preview Token Operador, Voz Nativa In-App y Precarga YouTube (2026-11-21):**
+  - `res_users.py`: `api_dict()` ahora resuelve el rol efectivo por grupo de Odoo (`group_vscreens_company_admin` -> `admin_empresa`), evitando que usuarios creados con grupo en Odoo caigan en Panel Operador.
+  - `frontend-admin`: añadido `preview_token` (`&pt=...`) al `<iframe>` de previsualización del Panel Operador.
+  - `app-tv/android`: `MainActivity.java` intercepta `ACTION_DOWN` y `ACTION_UP` de `KEYCODE_SEARCH` / `KEYCODE_VOICE_ASSIST` / `KEYCODE_ASSIST` y lanza `RecognizerIntent.ACTION_RECOGNIZE_SPEECH` in-app para buscar en YouTube TV embebido sin salir a la app externa de YouTube.
+  - `frontend-tv`: añadido segundo reproductor oculto `#yt-preloader` (`v4.5`) para pre-cargar con `cueVideoById()` el siguiente video de YouTube antes de terminar el actual.
 
 ### Pendientes Operativos (Requieren acción en VPS / Entorno Android)
 1. **Rotar credenciales externas:** contraseña `admin` de Odoo, App Password SMTP (`info.vscreens@inverpave.com`), tokens de Uptime Kuma (y cargarlos en `/opt/vscreens/.env`).

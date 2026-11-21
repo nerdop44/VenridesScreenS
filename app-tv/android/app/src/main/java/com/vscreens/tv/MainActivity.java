@@ -7,6 +7,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.speech.RecognizerIntent;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
@@ -34,6 +35,7 @@ public class MainActivity extends BridgeActivity {
     private long lastYtBackMs = 0L;
     private static final long BACK_RESET_WINDOW_MS = 3500L;
     private static final long YT_EXIT_DOUBLE_BACK_MS = 900L;
+    private static final int REQ_VOICE_SEARCH = 4102;
 
     private WebView youtubeTvWebView = null;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -136,20 +138,46 @@ public class MainActivity extends BridgeActivity {
             }
             return true;
         }
-        if (event != null && (event.getKeyCode() == KeyEvent.KEYCODE_SEARCH || event.getKeyCode() == KeyEvent.KEYCODE_VOICE_ASSIST)) {
+        if (event != null && (event.getKeyCode() == KeyEvent.KEYCODE_SEARCH
+                || event.getKeyCode() == KeyEvent.KEYCODE_VOICE_ASSIST
+                || event.getKeyCode() == KeyEvent.KEYCODE_ASSIST)) {
             if (event.getAction() == KeyEvent.ACTION_UP && event.getRepeatCount() == 0) {
-                if (youtubeTvWebView == null || youtubeTvWebView.getVisibility() != View.VISIBLE) {
+                launchInAppVoiceSearch();
+            }
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
+    private void launchInAppVoiceSearch() {
+        try {
+            Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+            intent.putExtra(RecognizerIntent.EXTRA_PROMPT, "Habla para buscar en YouTube...");
+            startActivityForResult(intent, REQ_VOICE_SEARCH);
+        } catch (Exception e) {
+            openYouTubeTVInternal(0, 0, 0, 0, "https://www.youtube.com/tv#/search");
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_VOICE_SEARCH && resultCode == RESULT_OK && data != null) {
+            java.util.ArrayList<String> matches = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+            if (matches != null && !matches.isEmpty()) {
+                String q = matches.get(0);
+                if (q != null && !q.trim().isEmpty()) {
+                    String targetUrl = "https://www.youtube.com/tv#/results?search_query=" + Uri.encode(q.trim());
                     if (this.bridge != null && this.bridge.getWebView() != null) {
                         this.bridge.getWebView().evaluateJavascript(
-                            "window.__vscreensOpenSearch && window.__vscreensOpenSearch();",
-                            null
+                            "window.dispatchEvent(new CustomEvent('vscreens:pause_for_search'))", null
                         );
                     }
-                    return true;
+                    openYouTubeTVInternal(0, 0, 0, 0, targetUrl);
                 }
             }
         }
-        return super.dispatchKeyEvent(event);
     }
 
     @Override
