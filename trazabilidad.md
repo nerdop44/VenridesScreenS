@@ -94,6 +94,8 @@
   - `frontend-admin`: añadido `preview_token` (`&pt=...`) al `<iframe>` de previsualización del Panel Operador.
   - `app-tv/android`: `MainActivity.java` intercepta `ACTION_DOWN` y `ACTION_UP` de `KEYCODE_SEARCH` / `KEYCODE_VOICE_ASSIST` / `KEYCODE_ASSIST` y lanza `RecognizerIntent.ACTION_RECOGNIZE_SPEECH` in-app para buscar en YouTube TV embebido sin salir a la app externa de YouTube.
   - `frontend-tv`: añadido segundo reproductor oculto `#yt-preloader` (`v4.5`) para pre-cargar con `cueVideoById()` el siguiente video de YouTube antes de terminar el actual.
+- [x] **Fix `ReferenceError: logo is not defined` en Panel Web (`vscreens-app`) (2026-12-21):**
+  - `frontend-admin/src/App.jsx`: reemplazado `src={logo}` por `src="/vscreens_logo.png"` en la vista `superadmin`, eliminando el crash de React que dejaba la pantalla en azul.
 
 ### Pendientes Operativos (Requieren acción en VPS / Entorno Android)
 1. **Rotar credenciales externas:** contraseña `admin` de Odoo, App Password SMTP (`info.vscreens@inverpave.com`), tokens de Uptime Kuma (y cargarlos en `/opt/vscreens/.env`).

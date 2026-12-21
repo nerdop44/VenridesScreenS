@@ -1460,7 +1460,7 @@ function App() {
             <div className="login-page" data-theme={theme}>
                 <GlobalStyles />
                 <div className="glass-card login-box" style={{ maxWidth: '480px', textAlign: 'center' }}>
-                    <img src={logo} alt="VScreenS" style={{ width: '200px', marginBottom: '1rem' }} />
+                    <img src="/vscreens_logo.png" alt="VScreenS" style={{ width: '200px', marginBottom: '1rem' }} />
                     <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', background: 'rgba(16,185,129,0.12)', color: '#10b981', padding: '0.35rem 0.9rem', borderRadius: '999px', fontSize: '0.8rem', fontWeight: 700, marginBottom: '1rem' }}>
                         <ShieldCheck size={16} /> Control Maestro en Odoo ERP
                     </div>
