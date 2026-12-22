@@ -96,6 +96,10 @@
   - `frontend-tv`: añadido segundo reproductor oculto `#yt-preloader` (`v4.5`) para pre-cargar con `cueVideoById()` el siguiente video de YouTube antes de terminar el actual.
 - [x] **Fix `ReferenceError: logo is not defined` en Panel Web (`vscreens-app`) (2026-12-21):**
   - `frontend-admin/src/App.jsx`: reemplazado `src={logo}` por `src="/vscreens_logo.png"` en la vista `superadmin`, eliminando el crash de React que dejaba la pantalla en azul.
+- [x] **Pausa/Reanudación de Video Programado (Promocional Drive), Validación Embed YouTube e Idioma Español en Catálogo Odoo (2026-12-22):**
+  - `frontend-tv` (`v4.7`): `scheduled_videos` ahora interrumpe/pausa el video principal en curso mediante `playScheduledBreak()`, reproduce el promocional (Drive/YouTube/MP4) durante su `duration` y reanuda el video principal exactamente donde quedó (`finishScheduledBreak()`).
+  - `vscreens_content_visual.py`: validación oEmbed en `VscreensPlaylistItem._check_url` para advertir cuando un video de YouTube bloquea reproducción en pantallas externas.
+  - `vscreens_company.py`: `action_fetch_odoo_products` detecta idioma español activo en el Odoo externo (`res.lang`) y envía `context: {"lang": remote_lang}` para traer siempre los nombres en español.
 
 ### Pendientes Operativos (Requieren acción en VPS / Entorno Android)
 1. **Rotar credenciales externas:** contraseña `admin` de Odoo, App Password SMTP (`info.vscreens@inverpave.com`), tokens de Uptime Kuma (y cargarlos en `/opt/vscreens/.env`).

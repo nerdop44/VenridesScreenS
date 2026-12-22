@@ -1398,6 +1398,28 @@ class VScreenSCompany(models.Model):
             domain = [("sale_ok", "=", True), ("active", "=", True)]
 
         limit = min(max(self.odoo_link_limit or 100, 1), 250)
+        remote_lang = "es_VE"
+        try:
+            lang_resp = session.post(
+                f"{base}/web/dataset/call_kw/res.lang/search_read",
+                json={
+                    "jsonrpc": "2.0",
+                    "params": {
+                        "model": "res.lang",
+                        "method": "search_read",
+                        "args": [[("active", "=", True), ("code", "=like", "es%")]],
+                        "kwargs": {"fields": ["code"], "limit": 5},
+                    },
+                },
+                timeout=8,
+            )
+            langs = (lang_resp.json() or {}).get("result") or []
+            if langs:
+                codes = [l.get("code") for l in langs if l.get("code")]
+                remote_lang = "es_VE" if "es_VE" in codes else ("es_ES" if "es_ES" in codes else codes[0])
+        except Exception:
+            remote_lang = "es_VE"
+
         try:
             resp = session.post(
                 f"{base}/web/dataset/call_kw/product.template/search_read",
@@ -1411,6 +1433,7 @@ class VScreenSCompany(models.Model):
                             "fields": ["id", "name", "list_price", "image_128", "write_date"],
                             "limit": limit,
                             "order": "write_date desc, name asc",
+                            "context": {"lang": remote_lang},
                         },
                     },
                 },

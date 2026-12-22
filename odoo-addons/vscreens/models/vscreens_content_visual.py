@@ -38,9 +38,27 @@ class VscreensPlaylistItem(models.Model):
 
     @api.constrains("url")
     def _check_url(self):
+        import urllib.request
+        import urllib.error
         for rec in self:
             if rec.url and not rec.youtube_id:
                 raise ValidationError("La URL de YouTube no es válida. Ejemplo: https://www.youtube.com/watch?v=LXb3EKWsInQ")
+            if rec.youtube_id:
+                check_url = f"https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v={rec.youtube_id}&format=json"
+                try:
+                    req = urllib.request.Request(check_url, headers={"User-Agent": "VScreenS/1.0"})
+                    with urllib.request.urlopen(req, timeout=5) as resp:
+                        if resp.status in (401, 403):
+                            raise ValidationError(
+                                "Este video de YouTube tiene restringida la reproducción en pantallas externas por su autor. Por favor elige otro video."
+                            )
+                except urllib.error.HTTPError as err:
+                    if err.code in (401, 403):
+                        raise ValidationError(
+                            "Este video de YouTube tiene restringida la reproducción en pantallas externas por su autor. Por favor elige otro video."
+                        )
+                except Exception:
+                    pass
 
 
 class VscreensScheduledVideoItem(models.Model):

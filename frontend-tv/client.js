@@ -42,6 +42,12 @@
         ytPreloader: null,
         ytPreloaderReady: false,
         scheduledLastPlayed: {},
+        scheduledQueue: [],
+        scheduledIndex: 0,
+        scheduledTimer: null,
+        inScheduled: false,
+        scheduledResumeIndex: 0,
+        scheduledResumePos: 0,
         sidebarSignature: "",
         lastPlaylist: [],
         lastScheduled: [],
@@ -1154,7 +1160,7 @@
                 scheduledItems[r] = tmp;
             }
         }
-        scheduledItems.forEach(function (item) { queue.push(item); });
+        state.scheduledQueue = scheduledItems;
 
         if (data && data.video_source === "drive" && data.google_drive_link) {
             var primaryDrive = normalizeVideoItem(data.google_drive_link, false);
@@ -1170,12 +1176,14 @@
             }
         }
 
-        // Sin contenido configurado no se inventan videos: se muestra la pantalla
-        // de respaldo con la información del negocio.
+        if (!queue.length && scheduledItems.length) {
+            scheduledItems.forEach(function (item) { queue.push(item); });
+        }
 
-        var signature = JSON.stringify(queue.map(function (item) {
-            return item.kind + ":" + (item.id || item.url);
-        }));
+        var signature = JSON.stringify({
+            q: queue.map(function (item) { return item.kind + ":" + (item.id || item.url); }),
+            s: scheduledItems.map(function (item) { return item.kind + ":" + (item.id || item.url) + ":" + (item.duration || 0) + ":" + (item.intervalSeconds || 0); })
+        });
 
         if (signature === state.queueSignature) {
             setupAdFrequency(data);
@@ -1185,9 +1193,12 @@
         state.queue = queue;
         state.queueSignature = signature;
         state.videoIndex = 0;
+        state.scheduledIndex = 0;
+        state.inScheduled = false;
         state.failedVideos = {};
         playCurrent();
         setupAdFrequency(data);
+        scheduleNextScheduledBreak();
     }
 
     function playCurrent() {
@@ -1389,6 +1400,8 @@
                         if (event.data === window.YT.PlayerState.ENDED) {
                             if (state.inPriority) {
                                 finishPriority();
+                            } else if (state.inScheduled) {
+                                finishScheduledBreak();
                             } else if (state.manualOverride) {
                                 playRelatedNext();
                             } else if (playCuedNext()) {
@@ -1402,6 +1415,10 @@
                         console.warn("YouTube error", event && event.data);
                         if (state.inPriority) {
                             finishPriority();
+                            return;
+                        }
+                        if (state.inScheduled) {
+                            finishScheduledBreak();
                             return;
                         }
                         if (state.manualOverride) {
@@ -1533,7 +1550,7 @@
         showSoundToggle();
         scheduleNextPreload();
 
-        if (state.queue.length > 1) {
+        if (state.queue.length > 1 || state.inScheduled) {
             var pauseSec = state.config && Number(state.config.pause_duration) > 15
                 ? Number(state.config.pause_duration)
                 : 45;
@@ -1541,6 +1558,8 @@
             state.driveTimer = window.setTimeout(function () {
                 if (state.inPriority) {
                     finishPriority();
+                } else if (state.inScheduled) {
+                    finishScheduledBreak();
                 } else {
                     nextVideo();
                 }
@@ -1632,6 +1651,8 @@
         filePlayer.onended = function () {
             if (state.inPriority) {
                 finishPriority();
+            } else if (state.inScheduled) {
+                finishScheduledBreak();
             } else {
                 nextVideo();
             }
@@ -1827,9 +1848,108 @@
         var seconds = Number(data.ad_frequency);
         if (!isFinite(seconds) || seconds < 10) return;
         state.adTimer = window.setInterval(function () {
-            if (state.inPriority) return;
+            if (state.inPriority || state.inScheduled) return;
             handlePriority(adUrl);
         }, seconds * 1000);
+    }
+
+    function scheduleNextScheduledBreak() {
+        if (state.scheduledTimer) {
+            window.clearTimeout(state.scheduledTimer);
+            state.scheduledTimer = null;
+        }
+        if (!state.scheduledQueue || !state.scheduledQueue.length || !state.queue.length) return;
+        if (state.currentItem && state.currentItem.scheduled) return;
+        var nextSched = state.scheduledQueue[state.scheduledIndex % state.scheduledQueue.length];
+        if (!nextSched) return;
+        var waitSec = nextSched.intervalSeconds && nextSched.intervalSeconds > 0
+            ? nextSched.intervalSeconds
+            : Math.max(30, Number((state.config && state.config.ad_frequency) || 45));
+        state.scheduledTimer = window.setTimeout(function () {
+            playScheduledBreak();
+        }, waitSec * 1000);
+    }
+
+    function playScheduledBreak() {
+        if (state.inPriority || state.inScheduled || state.manualOverride) {
+            scheduleNextScheduledBreak();
+            return;
+        }
+        if (!state.scheduledQueue || !state.scheduledQueue.length) return;
+
+        var schedItem = state.scheduledQueue[state.scheduledIndex % state.scheduledQueue.length];
+        state.scheduledIndex = (state.scheduledIndex + 1) % state.scheduledQueue.length;
+        if (!schedItem) return;
+
+        state.scheduledResumeIndex = state.videoIndex;
+        state.scheduledResumePos = 0;
+        if (state.currentKind === "youtube" && state.player && state.playerReady) {
+            try {
+                if (state.player.getCurrentTime) {
+                    state.scheduledResumePos = Number(state.player.getCurrentTime() || 0);
+                }
+                state.player.pauseVideo();
+            } catch (e) {}
+        } else if (state.currentKind === "direct") {
+            var fp = $("file-player");
+            if (fp) {
+                state.scheduledResumePos = Number(fp.currentTime || 0);
+                fp.pause();
+            }
+        }
+
+        state.inScheduled = true;
+        state.currentItem = schedItem;
+        state.currentKind = schedItem.kind;
+        updateVideoBadge(schedItem);
+
+        if (schedItem.kind === "youtube") {
+            playYoutube(schedItem);
+        } else if (schedItem.kind === "drive_preview") {
+            playDrivePreview(schedItem);
+        } else {
+            playDirect(schedItem);
+        }
+    }
+
+    function finishScheduledBreak() {
+        if (!state.inScheduled) return;
+        state.inScheduled = false;
+        if (state.driveTimer) {
+            window.clearTimeout(state.driveTimer);
+            state.driveTimer = null;
+        }
+        var driveFrame = $("drive-frame");
+        if (driveFrame) {
+            driveFrame.src = "about:blank";
+            driveFrame.classList.add("hidden");
+        }
+        state.videoIndex = state.scheduledResumeIndex % Math.max(1, state.queue.length);
+        var resumeItem = state.queue[state.videoIndex];
+        var resumePos = state.scheduledResumePos || 0;
+        state.scheduledResumePos = 0;
+
+        if (resumeItem && resumeItem.kind === "youtube" && state.player && state.playerReady && resumeItem.id) {
+            var filePlayer = $("file-player");
+            if (filePlayer) {
+                filePlayer.pause();
+                filePlayer.classList.add("hidden");
+            }
+            var yt = $("yt-player");
+            if (yt) yt.classList.remove("hidden");
+            state.currentItem = resumeItem;
+            state.currentKind = "youtube";
+            updateVideoBadge(resumeItem);
+            try {
+                state.player.loadVideoById({ videoId: resumeItem.id, startSeconds: Math.floor(resumePos) });
+                state.player.playVideo();
+            } catch (e) {
+                playCurrent();
+            }
+        } else {
+            playCurrent();
+        }
+        scheduleNextScheduledBreak();
     }
 
     /* ---------------------------------------------------------------------
