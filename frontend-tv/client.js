@@ -1588,26 +1588,6 @@
             } else if (next.kind === "youtube" && next.id) {
                 var img = new Image();
                 img.src = "https://i.ytimg.com/vi/" + next.id + "/hqdefault.jpg";
-                if (window.YT && window.YT.Player && $("yt-preloader")) {
-                    try {
-                        if (!state.ytPreloader) {
-                            state.ytPreloader = new window.YT.Player("yt-preloader", {
-                                width: "1",
-                                height: "1",
-                                videoId: next.id,
-                                playerVars: { autoplay: 0, controls: 0, mute: 1, playsinline: 1 },
-                                events: {
-                                    onReady: function (ev) {
-                                        state.ytPreloaderReady = true;
-                                        try { ev.target.mute(); ev.target.cueVideoById({ videoId: next.id }); } catch (e) {}
-                                    }
-                                }
-                            });
-                        } else if (state.ytPreloaderReady && state.ytPreloader.cueVideoById) {
-                            state.ytPreloader.cueVideoById({ videoId: next.id });
-                        }
-                    } catch (e) {}
-                }
             }
         };
 
@@ -2463,8 +2443,14 @@
             showSoundToggle();
         }, { once: true });
 
+        var wasHidden = false;
         var handleAppResume = function () {
-            if (document.hidden) return;
+            if (document.hidden) {
+                wasHidden = true;
+                return;
+            }
+            if (!wasHidden) return;
+            wasHidden = false;
             syncSoundButtonUI();
             showSoundToggle();
             if (state.currentKind === "youtube" && state.player && state.playerReady) {
@@ -2490,8 +2476,10 @@
             }
         };
         document.addEventListener("visibilitychange", handleAppResume);
-        window.addEventListener("focus", handleAppResume);
-        window.addEventListener("vscreens:app_resumed", handleAppResume);
+        window.addEventListener("vscreens:app_resumed", function () {
+            wasHidden = true;
+            handleAppResume();
+        });
 
         window.addEventListener("message", function (event) {
             if (!previewCompanyId) return;

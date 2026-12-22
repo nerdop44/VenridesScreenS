@@ -17,6 +17,7 @@ import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -34,8 +35,10 @@ public class MainActivity extends BridgeActivity {
 
     private int backPressCount = 0;
     private long lastBackPressMs = 0L;
+    private long lastBackEventMs = 0L;
     private long lastYtBackMs = 0L;
     private static final long BACK_RESET_WINDOW_MS = 3500L;
+    private static final long BACK_DEBOUNCE_MS = 280L;
     private static final long YT_EXIT_DOUBLE_BACK_MS = 900L;
     private static final int REQ_VOICE_SEARCH = 4102;
 
@@ -243,6 +246,11 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void handleBackInput() {
+        long nowEvent = System.currentTimeMillis();
+        if (nowEvent - lastBackEventMs < BACK_DEBOUNCE_MS) {
+            return;
+        }
+        lastBackEventMs = nowEvent;
         if (youtubeTvWebView != null && youtubeTvWebView.getVisibility() == View.VISIBLE) {
             long now = System.currentTimeMillis();
             if (now - lastYtBackMs < YT_EXIT_DOUBLE_BACK_MS) {
@@ -358,6 +366,18 @@ public class MainActivity extends BridgeActivity {
                             String url = request != null && request.getUrl() != null ? request.getUrl().toString() : "";
                             if (url.startsWith("https://www.youtube.com") || url.startsWith("https://m.youtube.com") || url.startsWith("https://accounts.google.com")) {
                                 return false;
+                            }
+                            return true;
+                        }
+
+                        @Override
+                        public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                            closeYouTubeTVInternal(true);
+                            if (youtubeTvWebView != null) {
+                                ViewGroup parent = (ViewGroup) youtubeTvWebView.getParent();
+                                if (parent != null) parent.removeView(youtubeTvWebView);
+                                youtubeTvWebView.destroy();
+                                youtubeTvWebView = null;
                             }
                             return true;
                         }

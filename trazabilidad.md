@@ -100,6 +100,9 @@
   - `frontend-tv` (`v4.7`): `scheduled_videos` ahora interrumpe/pausa el video principal en curso mediante `playScheduledBreak()`, reproduce el promocional (Drive/YouTube/MP4) durante su `duration` y reanuda el video principal exactamente donde quedó (`finishScheduledBreak()`).
   - `vscreens_content_visual.py`: validación oEmbed en `VscreensPlaylistItem._check_url` para advertir cuando un video de YouTube bloquea reproducción en pantallas externas.
   - `vscreens_company.py`: `action_fetch_odoo_products` detecta idioma español activo en el Odoo externo (`res.lang`) y envía `context: {"lang": remote_lang}` para traer siempre los nombres en español.
+- [x] **Auditoría y Estabilización APK TV (Decodificador, RenderProcessGone, Debounce Back, largeHeap) (`v4.8`) (2026-12-22):**
+  - `frontend-tv`: eliminado segundo `YT.Player` oculto (`#yt-preloader`) que competía por el decodificador hardware de Android TV causando brincos/congelamientos/cierres; eliminado disparo innecesario de `handleAppResume` en `window.focus`.
+  - `app-tv/android`: añadido `android:hardwareAccelerated="true"` y `android:largeHeap="true"` en `AndroidManifest.xml`; `MainActivity.java` añade `onRenderProcessGone()` (recuperación sin cerrar la app) y debounce de `280 ms` en `handleBackInput()`.
 
 ### Pendientes Operativos (Requieren acción en VPS / Entorno Android)
 1. **Rotar credenciales externas:** contraseña `admin` de Odoo, App Password SMTP (`info.vscreens@inverpave.com`), tokens de Uptime Kuma (y cargarlos en `/opt/vscreens/.env`).
