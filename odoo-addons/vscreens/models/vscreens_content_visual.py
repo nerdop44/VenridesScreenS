@@ -110,6 +110,20 @@ class VscreensScheduledVideoItem(models.Model):
         default="individual",
         help="Los videos con el mismo Bloque se reproducen continuos uno detrás de otro antes de volver a la playlist.",
     )
+    display_mode = fields.Selection(
+        [
+            ("replace", "Reemplazar Video (con su audio)"),
+            ("overlay", "Superpuesto sin Audio (capa frontal)"),
+        ],
+        string="Modo de Presentación",
+        default="replace",
+        help="En modo Superpuesto se muestra sobre el video en curso (imagen, GIF o video corto mudo) con transición de entrada/salida sin perder el audio del video principal.",
+    )
+    overlay_fullscreen = fields.Boolean(
+        string="Pantalla Completa (Superpuesto)",
+        default=True,
+        help="Si está activo, la capa superpuesta cubre toda la TV; si se desactiva, cubre solo el área del video.",
+    )
     is_active = fields.Boolean(string="Activo", default=True, help="Activa o desactiva este video programado sin eliminarlo.")
 
     @api.depends("duration", "interval_minutes")
@@ -368,6 +382,19 @@ class VscreensDesignSettings(models.Model):
         default="random",
         help="Efecto visual al entrar o salir de un video promocional.",
     )
+    overlay_transition = fields.Selection(
+        [
+            ("fade", "Desvanecer Suave (Fade)"),
+            ("zoom", "Zoom al Frente"),
+            ("slide_up", "Subir desde Abajo"),
+            ("slide_left", "Deslizar Lateral"),
+            ("blur", "Desenfoque Elegante"),
+            ("random", "🎲 Aleatorio"),
+        ],
+        string="Transición de Capa Superpuesta",
+        default="zoom",
+        help="Efecto de entrada y salida para promocionales superpuestos sin audio.",
+    )
     # Audio y Alertas de Video
     audio_auto_equalizer = fields.Boolean(
         string="Ecualizador Automático de Audio",
@@ -459,6 +486,7 @@ class VscreensDesignSettings(models.Model):
             "bcv_font": self.bcv_font,
             "playlist_transition": self.playlist_transition or "fade",
             "scheduled_transition": self.scheduled_transition or "random",
+            "overlay_transition": self.overlay_transition or "zoom",
             "audio_auto_equalizer": self.audio_auto_equalizer,
             "audio_preamp": self.audio_preamp if self.audio_preamp is not False else 100,
             "audio_eq_low": self.audio_eq_low if self.audio_eq_low is not False else 0,

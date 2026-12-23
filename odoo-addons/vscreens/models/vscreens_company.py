@@ -248,6 +248,7 @@ class VScreenSCompany(models.Model):
     ds_bcv_font = fields.Selection(related="design_id.bcv_font", readonly=False)
     ds_playlist_transition = fields.Selection(related="design_id.playlist_transition", readonly=False)
     ds_scheduled_transition = fields.Selection(related="design_id.scheduled_transition", readonly=False)
+    ds_overlay_transition = fields.Selection(related="design_id.overlay_transition", readonly=False)
     ds_audio_auto_equalizer = fields.Boolean(related="design_id.audio_auto_equalizer", readonly=False)
     ds_audio_preamp = fields.Integer(related="design_id.audio_preamp", readonly=False)
     ds_audio_eq_low = fields.Integer(related="design_id.audio_eq_low", readonly=False)
@@ -550,6 +551,8 @@ class VScreenSCompany(models.Model):
                     "duration": item.duration or 300,
                     "interval_minutes": item.interval_minutes or 0,
                     "block_group": item.block_group or "individual",
+                    "display_mode": item.display_mode or "replace",
+                    "overlay_fullscreen": bool(item.overlay_fullscreen),
                     "scheduled": True,
                 }
                 for item in self.scheduled_video_items
@@ -895,6 +898,8 @@ class VScreenSCompany(models.Model):
                         "duration": entry.get("duration") or 300,
                         "interval_minutes": int(entry.get("interval_minutes") or 0),
                         "block_group": entry.get("block_group") or "individual",
+                        "display_mode": entry.get("display_mode") or "replace",
+                        "overlay_fullscreen": bool(entry.get("overlay_fullscreen", True)),
                     })
                     sequence += 10
 
@@ -1105,6 +1110,8 @@ class VScreenSCompany(models.Model):
                 "duration": item.duration or 300,
                 "interval_minutes": item.interval_minutes or 0,
                 "block_group": item.block_group or "individual",
+                "display_mode": item.display_mode or "replace",
+                "overlay_fullscreen": bool(item.overlay_fullscreen),
                 "scheduled": True,
             })
         return active

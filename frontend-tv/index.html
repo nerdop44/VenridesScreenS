@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="styles.css?v=5.7">
+    <link rel="stylesheet" href="styles.css?v=5.8">
     <link rel="icon" type="image/png" href="vscreens_icon.png?v=3.4">
 </head>
 
@@ -142,6 +142,12 @@
     </div>
 
     <!-- Registro de pantalla -->
+    <!-- Capa superpuesta sin audio (imágenes, GIF o animaciones cortas sobre el video) -->
+    <div id="promo-overlay-layer" class="promo-overlay-layer hidden" aria-hidden="true">
+        <img id="promo-overlay-img" class="promo-overlay-media hidden" alt="">
+        <video id="promo-overlay-video" class="promo-overlay-media hidden" muted playsinline autoplay loop crossorigin="anonymous"></video>
+    </div>
+
     <div id="registration-overlay" class="vs-overlay hidden">
         <div class="vs-modal">
             <img class="modal-logo" src="vscreens_icon.png" alt="VScreenS">
@@ -208,7 +214,7 @@
         </div>
     </div>
 
-    <script src="client.js?v=5.7"></script>
+    <script src="client.js?v=5.8"></script>
 </body>
 
 </html>

@@ -4479,7 +4479,7 @@ const VideoEditor = ({ company, onChange }) => {
         onChange({
             scheduled_videos: [
                 ...scheduled,
-                { title: 'Video Programado', url: '', duration: 60, interval_minutes: 0, block_group: 'individual', is_active: true }
+                { title: 'Video Programado', url: '', duration: 60, interval_minutes: 0, block_group: 'individual', display_mode: 'replace', overlay_fullscreen: true, is_active: true }
             ]
         });
     };
@@ -4655,6 +4655,17 @@ const VideoEditor = ({ company, onChange }) => {
                     </div>
                 </div>
                 <div style={{ marginBottom: '1rem' }}>
+                    <label>Transición de Capa Superpuesta <FieldHelp text="Efecto de entrada y salida para promocionales superpuestos sin audio (imágenes, GIF o videos cortos)." /></label>
+                    <select value={ds.overlay_transition || 'zoom'} onChange={e => updateDesign('overlay_transition', e.target.value)}>
+                        <option value="zoom">Zoom al Frente</option>
+                        <option value="fade">Desvanecer Suave (Fade)</option>
+                        <option value="slide_up">Subir desde Abajo</option>
+                        <option value="slide_left">Deslizar Lateral</option>
+                        <option value="blur">Desenfoque Elegante</option>
+                        <option value="random">🎲 Aleatorio</option>
+                    </select>
+                </div>
+                <div style={{ marginBottom: '1rem' }}>
                     <label>Frecuencia de Ads (Cada X videos) <FieldHelp text="Cantidad de videos antes de intercalar un anuncio." /></label>
                     <input type="number" min="1" max="10" value={company?.ad_frequency || 3} onChange={e => onChange({ ad_frequency: parseInt(e.target.value) || 3 })} />
                 </div>
@@ -4691,16 +4702,35 @@ const VideoEditor = ({ company, onChange }) => {
                                         </div>
                                     </div>
                                 </div>
-                                <div style={{ marginTop: '0.5rem' }}>
-                                    <label style={{ fontSize: '0.72rem' }}>Agrupación (Separado o Continuo en Bloque)</label>
-                                    <select value={sv.block_group || 'individual'} onChange={e => updateScheduled(idx, { block_group: e.target.value })}>
-                                        <option value="individual">Individual (se reproduce solo)</option>
-                                        <option value="bloque_1">Bloque 1 (juntos en secuencia)</option>
-                                        <option value="bloque_2">Bloque 2 (juntos en secuencia)</option>
-                                        <option value="bloque_3">Bloque 3 (juntos en secuencia)</option>
-                                        <option value="bloque_4">Bloque 4 (juntos en secuencia)</option>
-                                    </select>
+                                <div className="grid-2" style={{ marginTop: '0.5rem' }}>
+                                    <div>
+                                        <label style={{ fontSize: '0.72rem' }}>Agrupación (Separado o Continuo en Bloque)</label>
+                                        <select value={sv.block_group || 'individual'} onChange={e => updateScheduled(idx, { block_group: e.target.value })}>
+                                            <option value="individual">Individual (se reproduce solo)</option>
+                                            <option value="bloque_1">Bloque 1 (juntos en secuencia)</option>
+                                            <option value="bloque_2">Bloque 2 (juntos en secuencia)</option>
+                                            <option value="bloque_3">Bloque 3 (juntos en secuencia)</option>
+                                            <option value="bloque_4">Bloque 4 (juntos en secuencia)</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label style={{ fontSize: '0.72rem' }}>Modo de Presentación</label>
+                                        <select value={sv.display_mode || 'replace'} onChange={e => updateScheduled(idx, { display_mode: e.target.value })}>
+                                            <option value="replace">Reemplazar Video (con su audio)</option>
+                                            <option value="overlay">Superpuesto sin Audio (capa frontal)</option>
+                                        </select>
+                                    </div>
                                 </div>
+                                {(sv.display_mode === 'overlay') && (
+                                    <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginTop: '0.45rem', fontSize: '0.74rem', cursor: 'pointer' }}>
+                                        <input
+                                            type="checkbox"
+                                            checked={sv.overlay_fullscreen !== false}
+                                            onChange={e => updateScheduled(idx, { overlay_fullscreen: e.target.checked })}
+                                        />
+                                        <span>Mostrar superpuesto en pantalla completa (sin cortar el audio del video)</span>
+                                    </label>
+                                )}
                             </div>
                         );
                     })}

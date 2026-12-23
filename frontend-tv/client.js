@@ -1082,12 +1082,16 @@
         var duration = 0;
         var intervalSeconds = 0;
         var blockGroup = "individual";
+        var displayMode = "replace";
+        var overlayFullscreen = true;
         if (value && typeof value === "object") {
             if (value.is_active === false) return null;
             url = value.url || value.src || value.value || "";
             title = value.title || value.name || "";
             duration = Number(value.duration || value.duration_seconds || 0) || 0;
             blockGroup = value.block_group || "individual";
+            displayMode = value.display_mode || "replace";
+            overlayFullscreen = value.overlay_fullscreen !== false;
             if (value.interval_seconds) {
                 intervalSeconds = Number(value.interval_seconds) || 0;
             } else if (value.interval_minutes) {
@@ -1107,6 +1111,8 @@
                 duration: duration,
                 intervalSeconds: intervalSeconds,
                 blockGroup: blockGroup,
+                displayMode: displayMode,
+                overlayFullscreen: overlayFullscreen,
                 scheduled: !!scheduled
             };
         }
@@ -1122,6 +1128,8 @@
                 duration: duration,
                 intervalSeconds: intervalSeconds,
                 blockGroup: blockGroup,
+                displayMode: displayMode,
+                overlayFullscreen: overlayFullscreen,
                 scheduled: !!scheduled
             };
         }
@@ -1189,7 +1197,7 @@
 
         var signature = JSON.stringify({
             q: queue.map(function (item) { return item.kind + ":" + (item.id || item.url); }),
-            s: scheduledRaw.map(function (item) { return item.kind + ":" + (item.id || item.url) + ":" + (item.duration || 0) + ":" + (item.intervalSeconds || 0) + ":" + (item.blockGroup || "individual"); }),
+            s: scheduledRaw.map(function (item) { return item.kind + ":" + (item.id || item.url) + ":" + (item.duration || 0) + ":" + (item.intervalSeconds || 0) + ":" + (item.blockGroup || "individual") + ":" + (item.displayMode || "replace"); }),
             m: (data && data.scheduled_play_mode) || "sequential"
         });
 
@@ -1805,9 +1813,9 @@
 
         // Reiniciar ganancia AGC al empezar un nuevo video para evitar picos heredados del video anterior
         if (state.audioPipeline && state.audioPipeline.agcGain) {
-            state.audioPipeline.currentAgc = 0.72;
+            state.audioPipeline.currentAgc = 0.45;
             try {
-                state.audioPipeline.agcGain.gain.setValueAtTime(0.72, state.audioPipeline.ctx.currentTime);
+                state.audioPipeline.agcGain.gain.setValueAtTime(0.45, state.audioPipeline.ctx.currentTime);
             } catch (e) {}
         }
 
@@ -2037,7 +2045,7 @@
 
             // Nivelador dinámico (AGC) + Analizador RMS
             var agcGain = ctx.createGain();
-            agcGain.gain.value = 0.72;
+            agcGain.gain.value = 0.45;
 
             var analyser = ctx.createAnalyser();
             analyser.fftSize = 1024;
@@ -2045,7 +2053,7 @@
 
             // Limitador de seguridad para evitar saturación y picos altos
             var limiter = ctx.createDynamicsCompressor();
-            limiter.threshold.value = -6.0;
+            limiter.threshold.value = -10.0;
             limiter.knee.value = 0;
             limiter.ratio.value = 20;
             limiter.attack.value = 0.001;
@@ -2077,7 +2085,7 @@
                 preampGain: preampGain,
                 analyser: analyser,
                 dataBuf: dataBuf,
-                currentAgc: 0.72
+                currentAgc: 0.45
             };
             state.audioPipeline = pipeline;
             videoEl.__vsAudioBoosted = true;
@@ -2093,11 +2101,11 @@
                 }
                 var rms = Math.sqrt(sumSq / dataBuf.length);
                 if (rms < 0.006) return; // Ignorar silencios
-                var targetRms = 0.11;
-                var desired = Math.min(2.4, Math.max(0.18, targetRms / rms));
-                var alpha = desired < pipeline.currentAgc ? 0.40 : 0.06;
+                var targetRms = 0.065;
+                var desired = Math.min(2.2, Math.max(0.10, targetRms / rms));
+                var alpha = desired < pipeline.currentAgc ? 0.48 : 0.06;
                 pipeline.currentAgc = pipeline.currentAgc + (desired - pipeline.currentAgc) * alpha;
-                agcGain.gain.setTargetAtTime(pipeline.currentAgc, ctx.currentTime, 0.08);
+                agcGain.gain.setTargetAtTime(pipeline.currentAgc, ctx.currentTime, 0.07);
             }, 90);
         } catch (e) {
             // Si el origen no soporta Web Audio CORS, se reproduce normalmente con volume=1
@@ -2319,6 +2327,12 @@
             });
         }
 
+        // Si es modo Superpuesto sin Audio: mostrar encima sin pausar el video ni cortar el audio
+        if (schedItem.displayMode === "overlay") {
+            playOverlayPromo(schedItem);
+            return;
+        }
+
         state.scheduledResumeIndex = state.videoIndex;
         state.scheduledResumePos = 0;
         if (state.currentKind === "youtube" && state.player && state.playerReady) {
@@ -2351,6 +2365,107 @@
                 playDirect(schedItem);
             }
         });
+    }
+
+    function playOverlayPromo(schedItem) {
+        var layer = $("promo-overlay-layer");
+        var img = $("promo-overlay-img");
+        var vid = $("promo-overlay-video");
+        if (!layer || !img || !vid || !schedItem || !schedItem.url) {
+            scheduleNextScheduledBreak();
+            return;
+        }
+
+        if (state.overlayTimer) {
+            window.clearTimeout(state.overlayTimer);
+            state.overlayTimer = null;
+        }
+
+        var raw = String(schedItem.raw || schedItem.url || "").toLowerCase();
+        var isImage = /\.(png|jpe?g|gif|webp|svg)(\?|$)/i.test(raw);
+        var driveId = schedItem.id && schedItem.url.indexOf("/media/drive/") !== -1 ? schedItem.id : null;
+        var mediaUrl = schedItem.url;
+        var holdSec = Math.max(2, Number(schedItem.duration || 8));
+
+        var tx = (state.config && state.config.design_settings && state.config.design_settings.overlay_transition) || "zoom";
+        var txChoices = ["fade", "zoom", "slide_up", "slide_left", "blur"];
+        if (tx === "random" || txChoices.indexOf(tx) === -1) {
+            tx = txChoices[Math.floor(Math.random() * txChoices.length)];
+        }
+
+        layer.className = "promo-overlay-layer" + (schedItem.overlayFullscreen === false ? " is-stage-only" : "");
+        img.classList.add("hidden");
+        vid.classList.add("hidden");
+
+        var startDisplay = function () {
+            layer.classList.remove("hidden");
+            void layer.offsetWidth;
+            layer.classList.add("ov-in-" + tx);
+
+            state.overlayTimer = window.setTimeout(function () {
+                layer.classList.remove("ov-in-" + tx);
+                layer.classList.add("ov-out-" + tx);
+                state.overlayTimer = window.setTimeout(function () {
+                    layer.className = "promo-overlay-layer hidden";
+                    img.classList.add("hidden");
+                    img.removeAttribute("src");
+                    try {
+                        vid.pause();
+                        vid.classList.add("hidden");
+                        vid.removeAttribute("src");
+                        vid.load();
+                    } catch (e) {}
+                    if (state.scheduledBlockQueue && state.scheduledBlockQueue.length > 0) {
+                        var nextOv = state.scheduledBlockQueue.shift();
+                        if (nextOv && nextOv.displayMode === "overlay") {
+                            playOverlayPromo(nextOv);
+                            return;
+                        }
+                    }
+                    scheduleNextScheduledBreak();
+                }, 520);
+            }, holdSec * 1000);
+        };
+
+        if (isImage) {
+            img.onload = startDisplay;
+            img.onerror = function () {
+                reportVideoFailure(schedItem, "OVERLAY_IMG_ERR", "No se pudo cargar imagen superpuesta");
+                scheduleNextScheduledBreak();
+            };
+            img.classList.remove("hidden");
+            img.src = mediaUrl;
+        } else {
+            vid.muted = true;
+            vid.loop = true;
+            var started = false;
+            vid.oncanplay = function () {
+                if (started) return;
+                started = true;
+                vid.classList.remove("hidden");
+                var p = vid.play();
+                if (p && p.catch) p.catch(function () {});
+                startDisplay();
+            };
+            vid.onerror = function () {
+                if (started) return;
+                // Si el enlace de Drive en realidad es una imagen o GIF, reintentar como <img>
+                if (driveId) {
+                    img.onload = startDisplay;
+                    img.onerror = function () {
+                        reportVideoFailure(schedItem, "OVERLAY_ERR", "No se pudo cargar animación superpuesta");
+                        scheduleNextScheduledBreak();
+                    };
+                    img.classList.remove("hidden");
+                    img.src = mediaUrl;
+                    return;
+                }
+                reportVideoFailure(schedItem, "OVERLAY_VID_ERR", "No se pudo cargar animación superpuesta");
+                scheduleNextScheduledBreak();
+            };
+            vid.src = mediaUrl;
+            try { vid.load(); } catch (e) {}
+        }
     }
 
     function finishScheduledBreak() {

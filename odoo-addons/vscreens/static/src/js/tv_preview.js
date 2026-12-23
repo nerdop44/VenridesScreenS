@@ -284,6 +284,7 @@ export class VscreensTvPreviewField extends Component {
             bcv_font: pick("ds_bcv_font", "bcv_font", "inherit") || "inherit",
             playlist_transition: pick("ds_playlist_transition", "playlist_transition", "fade") || "fade",
             scheduled_transition: pick("ds_scheduled_transition", "scheduled_transition", "random") || "random",
+            overlay_transition: pick("ds_overlay_transition", "overlay_transition", "zoom") || "zoom",
             audio_auto_equalizer: pick("ds_audio_auto_equalizer", "audio_auto_equalizer", true) !== false,
             audio_preamp: Number(pick("ds_audio_preamp", "audio_preamp", 100) ?? 100),
             audio_eq_low: Number(pick("ds_audio_eq_low", "audio_eq_low", 0) ?? 0),

@@ -137,6 +137,9 @@
 - [x] **Bloques Continuos de Promocionales, Salida sin Huecos, AGC Rápido y Estabilidad de Memoria (`v5.7`) (2026-12-23):**
   - `odoo-addons/vscreens` & `frontend-admin`: añadido `block_group` (`individual`, `bloque_1`..`bloque_4`) en `vscreens.scheduled.video`, vistas y `VideoEditor` para reproducir promocionales agrupados en secuencia continua o individuales.
   - `frontend-tv` (`v5.7`): reanudación instantánea de YouTube al salir de promo (`playVideo()` sin recargar `loadVideoById`), liberación de `#file-player` y `#file-preloader` para evitar cierres por memoria en TV, y reinicio de `currentAgc = 0.72` + limitador `-6 dB` + ataque rápido (`90 ms`) al iniciar cada video.
+- [x] **Promocionales Superpuestos sin Audio (Capa Frontal) + Ajuste Fino AGC (`v5.8`) (2026-12-23):**
+  - `odoo-addons/vscreens` & `frontend-admin`: añadidos `display_mode` (`replace` / `overlay`), `overlay_fullscreen` en `vscreens.scheduled.video` y `overlay_transition` (`fade`, `zoom`, `slide_up`, `slide_left`, `blur`, `random`) en `vscreens.design.settings`, `company_views.xml`, `tv_preview.js` y `VideoEditor`.
+  - `frontend-tv` (`v5.8`): añadido `#promo-overlay-layer` con soporte de imágenes, GIFs y videos cortos mudos sobre la capa de video o en pantalla completa, con transiciones de entrada/salida sin interrumpir el video ni su audio; ajustado AGC (`targetRms = 0.065`, inicio `0.45`, limitador `-10 dB`) para domar audios muy altos.
 
 ### Pendientes Operativos (Requieren acción en VPS / Entorno Android)
 1. **Rotar credenciales externas:** contraseña `admin` de Odoo, App Password SMTP (`info.vscreens@inverpave.com`), tokens de Uptime Kuma (y cargarlos en `/opt/vscreens/.env`).
