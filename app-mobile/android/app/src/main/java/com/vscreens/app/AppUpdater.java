@@ -1,6 +1,8 @@
 package com.vscreens.app;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.net.Uri;
@@ -69,6 +71,39 @@ public final class AppUpdater {
 
             if (remoteCode <= currentCode || apkUrl.isEmpty()) return;
 
+            final String fApkUrl = apkUrl;
+            final String fExpectedSha = expectedSha;
+            final String fRemoteName = remoteName;
+            new Handler(Looper.getMainLooper()).post(new Runnable() {
+                @Override
+                public void run() {
+                    if (activity.isFinishing()) return;
+                    new AlertDialog.Builder(activity)
+                        .setTitle("Actualización disponible")
+                        .setMessage("Hay una nueva versión de VScreenS (" + fRemoteName + ") lista para instalar sin perder tu configuración.")
+                        .setPositiveButton("Actualizar ahora", new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog, int which) {
+                                Toast.makeText(activity, "Descargando actualización...", Toast.LENGTH_SHORT).show();
+                                Executors.newSingleThreadExecutor().execute(new Runnable() {
+                                    @Override
+                                    public void run() {
+                                        downloadAndInstall(activity, fApkUrl, fExpectedSha, fRemoteName);
+                                    }
+                                });
+                            }
+                        })
+                        .setNegativeButton("Más tarde", null)
+                        .setCancelable(true)
+                        .show();
+                }
+            });
+        } catch (Exception ignored) {
+        }
+    }
+
+    private static void downloadAndInstall(final Activity activity, String apkUrl, String expectedSha, String remoteName) {
+        try {
             File outFile = new File(activity.getCacheDir(), "vscreens_update.apk");
             if (outFile.exists()) outFile.delete();
 

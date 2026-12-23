@@ -1529,41 +1529,106 @@
 
     function playDrivePreview(item) {
         var filePlayer = $("file-player");
-        if (filePlayer) {
-            filePlayer.pause();
-            filePlayer.classList.add("hidden");
-        }
         var yt = $("yt-player");
         if (yt) yt.classList.add("hidden");
         if (state.playerReady && state.player && state.player.pauseVideo) {
             try { state.player.pauseVideo(); } catch (e) {}
         }
         var driveFrame = $("drive-frame");
-        if (!driveFrame) {
-            nextVideo();
-            return;
+        var directUrl = item.id ? ("https://drive.google.com/uc?export=download&id=" + item.id) : item.url;
+
+        var startIframeFallback = function () {
+            if (filePlayer) {
+                filePlayer.pause();
+                filePlayer.classList.add("hidden");
+            }
+            if (!driveFrame) {
+                if (state.inScheduled) finishScheduledBreak();
+                else nextVideo();
+                return;
+            }
+            driveFrame.classList.remove("hidden");
+            driveFrame.src = item.url;
+            hideFallback();
+            syncSoundButtonUI();
+            showSoundToggle();
+            scheduleNextPreload();
+        };
+
+        var finishCurrentDrive = function () {
+            if (state.inPriority) {
+                finishPriority();
+            } else if (state.inScheduled) {
+                finishScheduledBreak();
+            } else {
+                nextVideo();
+            }
+        };
+
+        var pauseSec = state.config && Number(state.config.pause_duration) > 15
+            ? Number(state.config.pause_duration)
+            : 45;
+        var durationSec = item.duration && item.duration > 5 ? item.duration : pauseSec;
+
+        if (filePlayer && item.id) {
+            if (driveFrame) {
+                driveFrame.src = "about:blank";
+                driveFrame.classList.add("hidden");
+            }
+            var fellBack = false;
+            var fallbackTimer = window.setTimeout(function () {
+                if (!fellBack && filePlayer.readyState < 2) {
+                    fellBack = true;
+                    startIframeFallback();
+                }
+            }, 4500);
+
+            filePlayer.classList.remove("hidden");
+            filePlayer.muted = state.muted;
+            filePlayer.volume = 1;
+            filePlayer.loop = state.queue.length === 1 && !state.inScheduled;
+            filePlayer.src = directUrl;
+            filePlayer.oncanplay = function () {
+                window.clearTimeout(fallbackTimer);
+            };
+            filePlayer.onerror = function () {
+                window.clearTimeout(fallbackTimer);
+                if (!fellBack) {
+                    fellBack = true;
+                    startIframeFallback();
+                }
+            };
+            filePlayer.onended = function () {
+                window.clearTimeout(fallbackTimer);
+                finishCurrentDrive();
+            };
+            var p = filePlayer.play();
+            if (p && p.catch) {
+                p.catch(function () {
+                    if (!state.muted) {
+                        state.muted = true;
+                        filePlayer.muted = true;
+                        syncSoundButtonUI();
+                        showSoundToggle();
+                        filePlayer.play().catch(function () {
+                            if (!fellBack) {
+                                fellBack = true;
+                                startIframeFallback();
+                            }
+                        });
+                    }
+                });
+            }
+            hideFallback();
+            syncSoundButtonUI();
+            showSoundToggle();
+            scheduleNextPreload();
+        } else {
+            startIframeFallback();
         }
-        driveFrame.classList.remove("hidden");
-        driveFrame.src = item.url;
-        hideFallback();
-        syncSoundButtonUI();
-        showSoundToggle();
-        scheduleNextPreload();
 
         if (state.queue.length > 1 || state.inScheduled) {
-            var pauseSec = state.config && Number(state.config.pause_duration) > 15
-                ? Number(state.config.pause_duration)
-                : 45;
-            var durationSec = item.duration && item.duration > 5 ? item.duration : pauseSec;
-            state.driveTimer = window.setTimeout(function () {
-                if (state.inPriority) {
-                    finishPriority();
-                } else if (state.inScheduled) {
-                    finishScheduledBreak();
-                } else {
-                    nextVideo();
-                }
-            }, durationSec * 1000);
+            state.driveTimer = window.setTimeout(finishCurrentDrive, durationSec * 1000);
         }
     }
 
@@ -1844,7 +1909,7 @@
         if (!nextSched) return;
         var waitSec = nextSched.intervalSeconds && nextSched.intervalSeconds > 0
             ? nextSched.intervalSeconds
-            : Math.max(30, Number((state.config && state.config.ad_frequency) || 45));
+            : Math.max(120, Number((state.config && state.config.pause_duration) || 5) * 60);
         state.scheduledTimer = window.setTimeout(function () {
             playScheduledBreak();
         }, waitSec * 1000);
