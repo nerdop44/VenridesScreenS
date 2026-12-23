@@ -332,75 +332,58 @@ class VScreenSPublicController(http.Controller):
     @http.route("/media/drive/<string:file_id>", type="http", auth="public", methods=["GET", "HEAD", "OPTIONS"], csrf=False, cors="*", save_session=False)
     def proxy_drive_media(self, file_id, **kwargs):
         import re as _re
+        from werkzeug.wrappers import Response
         if not _re.match(r"^[A-Za-z0-9_-]{15,80}$", file_id or ""):
             return error(400, "ID inválido")
 
-        cache_dir = "/tmp/vscreens_drive_cache"
-        os.makedirs(cache_dir, exist_ok=True)
-        cache_path = os.path.join(cache_dir, f"{file_id}.mp4")
+        dl_url = f"https://drive.google.com/uc?export=download&id={file_id}"
+        req_headers = {"User-Agent": "Mozilla/5.0"}
+        range_header = request.httprequest.headers.get("Range")
+        if range_header:
+            req_headers["Range"] = range_header
 
-        if not os.path.exists(cache_path) or os.path.getsize(cache_path) < 1024:
-            dl_url = f"https://drive.google.com/uc?export=download&id={file_id}"
-            try:
-                resp = requests.get(
-                    dl_url,
-                    headers={"User-Agent": "Mozilla/5.0"},
-                    stream=True,
-                    timeout=30,
-                    allow_redirects=True,
-                )
+        try:
+            if request.httprequest.method == "HEAD":
+                resp = requests.head(dl_url, headers=req_headers, timeout=12, allow_redirects=True)
+                if resp.status_code >= 400:
+                    resp = requests.get(dl_url, headers=req_headers, stream=True, timeout=12, allow_redirects=True)
+                    resp.close()
                 ctype = (resp.headers.get("Content-Type") or "").lower()
                 if "text/html" in ctype:
-                    return error(502, "El enlace de Google Drive requiere confirmación o no es público")
-                tmp_path = cache_path + ".part"
-                total = 0
-                with open(tmp_path, "wb") as fh:
+                    return error(422, "El video de Google Drive no es accesible directamente")
+                headers = [
+                    ("Content-Type", resp.headers.get("Content-Type") or "video/mp4"),
+                    ("Accept-Ranges", resp.headers.get("Accept-Ranges") or "bytes"),
+                    ("Cache-Control", "public, max-age=3600"),
+                ]
+                if resp.headers.get("Content-Length"):
+                    headers.append(("Content-Length", resp.headers["Content-Length"]))
+                return request.make_response(b"", headers=headers)
+
+            resp = requests.get(dl_url, headers=req_headers, stream=True, timeout=20, allow_redirects=True)
+            ctype = (resp.headers.get("Content-Type") or "").lower()
+            if "text/html" in ctype or resp.status_code >= 400:
+                resp.close()
+                return error(422, "El video de Google Drive no es accesible directamente")
+
+            out_headers = [
+                ("Content-Type", resp.headers.get("Content-Type") or "video/mp4"),
+                ("Accept-Ranges", resp.headers.get("Accept-Ranges") or "bytes"),
+                ("Cache-Control", "public, max-age=3600"),
+            ]
+            if resp.headers.get("Content-Length"):
+                out_headers.append(("Content-Length", resp.headers["Content-Length"]))
+            if resp.headers.get("Content-Range"):
+                out_headers.append(("Content-Range", resp.headers["Content-Range"]))
+
+            def generate():
+                try:
                     for chunk in resp.iter_content(chunk_size=65536):
                         if chunk:
-                            fh.write(chunk)
-                            total += len(chunk)
-                            if total > 150 * 1024 * 1024:
-                                raise ValueError("Archivo supera el límite de 150MB")
-                if total < 1024:
-                    raise ValueError("Archivo vacío")
-                os.replace(tmp_path, cache_path)
-            except Exception as exc:
-                return error(502, f"No se pudo cachear video Drive: {str(exc)[:80]}")
+                            yield chunk
+                finally:
+                    resp.close()
 
-        file_size = os.path.getsize(cache_path)
-        range_header = request.httprequest.headers.get("Range")
-        if request.httprequest.method == "HEAD":
-            return request.make_response(b"", headers=[
-                ("Content-Type", "video/mp4"),
-                ("Content-Length", str(file_size)),
-                ("Accept-Ranges", "bytes"),
-                ("Cache-Control", "public, max-age=86400"),
-            ])
-
-        if range_header and range_header.startswith("bytes="):
-            parts = range_header.replace("bytes=", "").split("-", 1)
-            start = int(parts[0]) if parts[0] else 0
-            end = int(parts[1]) if len(parts) > 1 and parts[1] else file_size - 1
-            end = min(end, file_size - 1)
-            if start > end or start >= file_size:
-                return request.make_response(b"", status=416, headers=[("Content-Range", f"bytes */{file_size}")])
-            length = end - start + 1
-            with open(cache_path, "rb") as fh:
-                fh.seek(start)
-                data = fh.read(length)
-            return request.make_response(data, status=206, headers=[
-                ("Content-Type", "video/mp4"),
-                ("Content-Length", str(length)),
-                ("Content-Range", f"bytes {start}-{end}/{file_size}"),
-                ("Accept-Ranges", "bytes"),
-                ("Cache-Control", "public, max-age=86400"),
-            ])
-
-        with open(cache_path, "rb") as fh:
-            data = fh.read()
-        return request.make_response(data, headers=[
-            ("Content-Type", "video/mp4"),
-            ("Content-Length", str(file_size)),
-            ("Accept-Ranges", "bytes"),
-            ("Cache-Control", "public, max-age=86400"),
-        ])
+            return Response(generate(), status=resp.status_code, headers=out_headers, direct_passthrough=True)
+        except Exception as exc:
+            return error(502, f"No se pudo transmitir video Drive: {str(exc)[:80]}")

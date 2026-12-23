@@ -1668,6 +1668,10 @@
             if (targetToPreload.kind === "direct") {
                 var preloader = $("file-preloader");
                 if (preloader && preloader.getAttribute("data-src") !== targetToPreload.url) {
+                    preloader.onerror = function () {
+                        state.failedVideos[targetToPreload.kind + ":" + (targetToPreload.id || targetToPreload.url)] = true;
+                        console.warn("VScreenS preload error (background):", targetToPreload.url);
+                    };
                     preloader.setAttribute("data-src", targetToPreload.url);
                     preloader.src = targetToPreload.url;
                     preloader.preload = "auto";
@@ -1710,13 +1714,30 @@
         filePlayer.classList.remove("hidden");
         filePlayer.muted = state.muted;
         filePlayer.volume = 1;
-        filePlayer.loop = state.queue.length === 1;
+        filePlayer.loop = state.queue.length === 1 && !state.inScheduled && !state.inPriority;
         filePlayer.src = item.url;
+        var directReady = false;
+        var directFailTimer = window.setTimeout(function () {
+            if (!directReady) {
+                state.failedVideos[item.kind + ":" + (item.id || item.url)] = true;
+                if (state.inPriority) finishPriority();
+                else if (state.inScheduled) finishScheduledBreak();
+                else nextVideo();
+            }
+        }, 6000);
+        filePlayer.oncanplay = function () {
+            directReady = true;
+            window.clearTimeout(directFailTimer);
+        };
         filePlayer.onerror = function () {
+            window.clearTimeout(directFailTimer);
             state.failedVideos[item.kind + ":" + (item.id || item.url)] = true;
-            nextVideo();
+            if (state.inPriority) finishPriority();
+            else if (state.inScheduled) finishScheduledBreak();
+            else nextVideo();
         };
         filePlayer.onended = function () {
+            window.clearTimeout(directFailTimer);
             if (state.inPriority) {
                 finishPriority();
             } else if (state.inScheduled) {
@@ -1948,6 +1969,10 @@
         var schedItem = state.scheduledQueue[state.scheduledIndex % state.scheduledQueue.length];
         state.scheduledIndex = (state.scheduledIndex + 1) % state.scheduledQueue.length;
         if (!schedItem) return;
+        if (state.failedVideos[schedItem.kind + ":" + (schedItem.id || schedItem.url)]) {
+            scheduleNextScheduledBreak();
+            return;
+        }
 
         state.scheduledResumeIndex = state.videoIndex;
         state.scheduledResumePos = 0;

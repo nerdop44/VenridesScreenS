@@ -115,6 +115,9 @@
 - [x] **Proxy/Caché MP4 de Google Drive en Odoo + Precarga Anticipada en TV (`v5.1`) (2026-12-23):**
   - `api_public.py`: añadido `/media/drive/<file_id>` con caché en disco (`/tmp/vscreens_drive_cache/`) y soporte HTTP Range (`206 Partial Content`), eliminando redirecciones a `drive.usercontent.google.com` y `<iframe>` lentos que provocaban cierres del WebView en TV.
   - `frontend-tv` (`v5.1`): `driveToDirect` / `normalizeVideoItem` usan `/media/drive/<id>` como `direct` en `<video id="file-player">` y `scheduleNextPreload()` precarga en `#file-preloader` el próximo promocional programado desde el inicio.
+- [x] **Streaming Drive 0-Disco en VPS + Manejo Silencioso de Fallos en Segundo Plano (`v5.2`) (2026-12-23):**
+  - `api_public.py`: `/media/drive/<file_id>` reescrito como streaming passthrough (`direct_passthrough=True`, soporte `Range` / `206` y `HEAD`) sin guardar archivos en disco del VPS.
+  - `frontend-tv` (`v5.2`): `#file-preloader` detecta enlaces caídos en segundo plano antes de pausar el video principal, y `playDirect()` aplica timeout de `6 s` + salto silencioso sin congelar ni cerrar la TV.
 
 ### Pendientes Operativos (Requieren acción en VPS / Entorno Android)
 1. **Rotar credenciales externas:** contraseña `admin` de Odoo, App Password SMTP (`info.vscreens@inverpave.com`), tokens de Uptime Kuma (y cargarlos en `/opt/vscreens/.env`).
