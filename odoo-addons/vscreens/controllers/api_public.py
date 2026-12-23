@@ -329,15 +329,21 @@ class VScreenSPublicController(http.Controller):
             ("Cache-Control", "public, max-age=3600"),
         ])
 
-    @http.route("/media/drive/<string:file_id>", type="http", auth="public", methods=["GET", "HEAD", "OPTIONS"], csrf=False, cors="*", save_session=False)
+    @http.route("/media/drive/<string:file_id>", type="http", auth="public", methods=["GET", "HEAD", "OPTIONS"], csrf=False, save_session=False)
     def proxy_drive_media(self, file_id, **kwargs):
         import re as _re
         from werkzeug.wrappers import Response
         if not _re.match(r"^[A-Za-z0-9_-]{15,80}$", file_id or ""):
             return error(400, "ID inválido")
 
+        cors_headers = [
+            ("Access-Control-Allow-Origin", "*"),
+            ("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS"),
+            ("Access-Control-Allow-Headers", "Range, Content-Type, Origin, Accept"),
+            ("Access-Control-Expose-Headers", "Content-Length, Content-Range, Accept-Ranges, Content-Type"),
+        ]
         if request.httprequest.method == "OPTIONS":
-            return request.make_response(b"")
+            return Response(b"", status=204, headers=cors_headers)
 
         dl_url = f"https://drive.google.com/uc?export=download&id={file_id}"
         uc_confirm_url = f"https://drive.usercontent.google.com/download?id={file_id}&export=download&confirm=t"
@@ -360,6 +366,10 @@ class VScreenSPublicController(http.Controller):
                 if "text/html" in ctype or resp.status_code >= 400:
                     return error(422, "El video de Google Drive no es accesible directamente")
                 headers = [
+                    ("Access-Control-Allow-Origin", "*"),
+                    ("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS"),
+                    ("Access-Control-Allow-Headers", "Range, Content-Type, Origin, Accept"),
+                    ("Access-Control-Expose-Headers", "Content-Length, Content-Range, Accept-Ranges, Content-Type"),
                     ("Content-Type", resp.headers.get("Content-Type") or "video/mp4"),
                     ("Accept-Ranges", resp.headers.get("Accept-Ranges") or "bytes"),
                     ("Cache-Control", "public, max-age=3600"),
