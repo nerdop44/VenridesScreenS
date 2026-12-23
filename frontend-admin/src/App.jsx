@@ -4479,7 +4479,7 @@ const VideoEditor = ({ company, onChange }) => {
         onChange({
             scheduled_videos: [
                 ...scheduled,
-                { title: 'Video Programado', url: '', duration: 60, interval_minutes: 0, is_active: true }
+                { title: 'Video Programado', url: '', duration: 60, interval_minutes: 0, block_group: 'individual', is_active: true }
             ]
         });
     };
@@ -4690,6 +4690,16 @@ const VideoEditor = ({ company, onChange }) => {
                                             <input type="number" min="0" step="30" value={(sv.interval_minutes || 0) * 60} onChange={e => updateScheduled(idx, { interval_minutes: Math.max(0, Math.round((parseInt(e.target.value) || 0) / 60)) })} title="Segundos" />
                                         </div>
                                     </div>
+                                </div>
+                                <div style={{ marginTop: '0.5rem' }}>
+                                    <label style={{ fontSize: '0.72rem' }}>Agrupación (Separado o Continuo en Bloque)</label>
+                                    <select value={sv.block_group || 'individual'} onChange={e => updateScheduled(idx, { block_group: e.target.value })}>
+                                        <option value="individual">Individual (se reproduce solo)</option>
+                                        <option value="bloque_1">Bloque 1 (juntos en secuencia)</option>
+                                        <option value="bloque_2">Bloque 2 (juntos en secuencia)</option>
+                                        <option value="bloque_3">Bloque 3 (juntos en secuencia)</option>
+                                        <option value="bloque_4">Bloque 4 (juntos en secuencia)</option>
+                                    </select>
                                 </div>
                             </div>
                         );

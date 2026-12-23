@@ -134,6 +134,9 @@
   - `frontend-tv` (`v5.6`): corregido `buildQueue()` para calcular `queueSignature` antes de mezclar `scheduledItems` en modo `random` (evitando reinicios del temporizador cada `10 s`); eliminados todos los avisos visibles de error en TV (el reporte permanece silencioso hacia Odoo/Panel Web); aplicadas bandas configurables `audio_eq_low`, `audio_eq_mid`, `audio_eq_high` (`-12..+12 dB`) de forma común para Playlist y Programados.
   - `odoo-addons/vscreens` & `frontend-admin`: añadidos `audio_eq_low`, `audio_eq_mid`, `audio_eq_high` y widget de **Ecualizador Visual Común** con medidores de barras, sliders y presets (`Plano`, `Voz Clara`, `Equilibrado`, `Potente`).
   - `api_public.py`: corregida respuesta `HEAD /media/drive/<file_id>` para no emitir `Content-Length: 0` ni duplicar cabeceras CORS.
+- [x] **Bloques Continuos de Promocionales, Salida sin Huecos, AGC Rápido y Estabilidad de Memoria (`v5.7`) (2026-12-23):**
+  - `odoo-addons/vscreens` & `frontend-admin`: añadido `block_group` (`individual`, `bloque_1`..`bloque_4`) en `vscreens.scheduled.video`, vistas y `VideoEditor` para reproducir promocionales agrupados en secuencia continua o individuales.
+  - `frontend-tv` (`v5.7`): reanudación instantánea de YouTube al salir de promo (`playVideo()` sin recargar `loadVideoById`), liberación de `#file-player` y `#file-preloader` para evitar cierres por memoria en TV, y reinicio de `currentAgc = 0.72` + limitador `-6 dB` + ataque rápido (`90 ms`) al iniciar cada video.
 
 ### Pendientes Operativos (Requieren acción en VPS / Entorno Android)
 1. **Rotar credenciales externas:** contraseña `admin` de Odoo, App Password SMTP (`info.vscreens@inverpave.com`), tokens de Uptime Kuma (y cargarlos en `/opt/vscreens/.env`).

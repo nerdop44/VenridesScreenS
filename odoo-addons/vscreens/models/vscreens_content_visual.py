@@ -98,6 +98,18 @@ class VscreensScheduledVideoItem(models.Model):
         inverse="_inverse_interval_seconds",
         help="Equivalente en segundos del intervalo de repetición (editable: actualiza los minutos).",
     )
+    block_group = fields.Selection(
+        [
+            ("individual", "Individual (separado)"),
+            ("bloque_1", "Bloque 1 (juntos)"),
+            ("bloque_2", "Bloque 2 (juntos)"),
+            ("bloque_3", "Bloque 3 (juntos)"),
+            ("bloque_4", "Bloque 4 (juntos)"),
+        ],
+        string="Agrupación",
+        default="individual",
+        help="Los videos con el mismo Bloque se reproducen continuos uno detrás de otro antes de volver a la playlist.",
+    )
     is_active = fields.Boolean(string="Activo", default=True, help="Activa o desactiva este video programado sin eliminarlo.")
 
     @api.depends("duration", "interval_minutes")

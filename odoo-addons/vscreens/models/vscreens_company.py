@@ -549,6 +549,7 @@ class VScreenSCompany(models.Model):
                     "end": fields.Datetime.to_string(item.end_datetime) if item.end_datetime else False,
                     "duration": item.duration or 300,
                     "interval_minutes": item.interval_minutes or 0,
+                    "block_group": item.block_group or "individual",
                     "scheduled": True,
                 }
                 for item in self.scheduled_video_items
@@ -893,6 +894,7 @@ class VScreenSCompany(models.Model):
                         "end_datetime": entry.get("end") or False,
                         "duration": entry.get("duration") or 300,
                         "interval_minutes": int(entry.get("interval_minutes") or 0),
+                        "block_group": entry.get("block_group") or "individual",
                     })
                     sequence += 10
 
@@ -1102,6 +1104,7 @@ class VScreenSCompany(models.Model):
                 "end": fields.Datetime.to_string(item.end_datetime) if item.end_datetime else False,
                 "duration": item.duration or 300,
                 "interval_minutes": item.interval_minutes or 0,
+                "block_group": item.block_group or "individual",
                 "scheduled": True,
             })
         return active

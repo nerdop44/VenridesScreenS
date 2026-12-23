@@ -43,6 +43,7 @@
         ytPreloaderReady: false,
         scheduledLastPlayed: {},
         scheduledQueue: [],
+        scheduledBlockQueue: [],
         scheduledIndex: 0,
         scheduledTimer: null,
         inScheduled: false,
@@ -1080,11 +1081,13 @@
         var title = "";
         var duration = 0;
         var intervalSeconds = 0;
+        var blockGroup = "individual";
         if (value && typeof value === "object") {
             if (value.is_active === false) return null;
             url = value.url || value.src || value.value || "";
             title = value.title || value.name || "";
             duration = Number(value.duration || value.duration_seconds || 0) || 0;
+            blockGroup = value.block_group || "individual";
             if (value.interval_seconds) {
                 intervalSeconds = Number(value.interval_seconds) || 0;
             } else if (value.interval_minutes) {
@@ -1103,6 +1106,7 @@
                 title: title,
                 duration: duration,
                 intervalSeconds: intervalSeconds,
+                blockGroup: blockGroup,
                 scheduled: !!scheduled
             };
         }
@@ -1117,6 +1121,7 @@
                 title: title || "Promocional",
                 duration: duration,
                 intervalSeconds: intervalSeconds,
+                blockGroup: blockGroup,
                 scheduled: !!scheduled
             };
         }
@@ -1184,7 +1189,7 @@
 
         var signature = JSON.stringify({
             q: queue.map(function (item) { return item.kind + ":" + (item.id || item.url); }),
-            s: scheduledRaw.map(function (item) { return item.kind + ":" + (item.id || item.url) + ":" + (item.duration || 0) + ":" + (item.intervalSeconds || 0); }),
+            s: scheduledRaw.map(function (item) { return item.kind + ":" + (item.id || item.url) + ":" + (item.duration || 0) + ":" + (item.intervalSeconds || 0) + ":" + (item.blockGroup || "individual"); }),
             m: (data && data.scheduled_play_mode) || "sequential"
         });
 
@@ -1787,6 +1792,25 @@
         }
         if (!filePlayer) return;
 
+        // Liberar preloader antes de reproducir para no saturar decodificadores de hardware en TV
+        var preloader = $("file-preloader");
+        if (preloader) {
+            try {
+                preloader.pause();
+                preloader.removeAttribute("src");
+                preloader.removeAttribute("data-src");
+                preloader.load();
+            } catch (e) {}
+        }
+
+        // Reiniciar ganancia AGC al empezar un nuevo video para evitar picos heredados del video anterior
+        if (state.audioPipeline && state.audioPipeline.agcGain) {
+            state.audioPipeline.currentAgc = 0.72;
+            try {
+                state.audioPipeline.agcGain.gain.setValueAtTime(0.72, state.audioPipeline.ctx.currentTime);
+            } catch (e) {}
+        }
+
         filePlayer.classList.remove("hidden");
         filePlayer.muted = state.muted;
         filePlayer.volume = 1;
@@ -2005,23 +2029,23 @@
 
             // Compresor suave
             var comp = ctx.createDynamicsCompressor();
-            comp.threshold.value = -24;
-            comp.knee.value = 20;
-            comp.ratio.value = state.audioAutoEq ? 4 : 1;
-            comp.attack.value = 0.005;
-            comp.release.value = 0.25;
+            comp.threshold.value = -26;
+            comp.knee.value = 18;
+            comp.ratio.value = state.audioAutoEq ? 6 : 1;
+            comp.attack.value = 0.003;
+            comp.release.value = 0.22;
 
             // Nivelador dinámico (AGC) + Analizador RMS
             var agcGain = ctx.createGain();
-            agcGain.gain.value = 1.0;
+            agcGain.gain.value = 0.72;
 
             var analyser = ctx.createAnalyser();
             analyser.fftSize = 1024;
             var dataBuf = new Uint8Array(analyser.fftSize);
 
-            // Limitador de seguridad para evitar saturación con el preamplificador
+            // Limitador de seguridad para evitar saturación y picos altos
             var limiter = ctx.createDynamicsCompressor();
-            limiter.threshold.value = -2.0;
+            limiter.threshold.value = -6.0;
             limiter.knee.value = 0;
             limiter.ratio.value = 20;
             limiter.attack.value = 0.001;
@@ -2053,7 +2077,7 @@
                 preampGain: preampGain,
                 analyser: analyser,
                 dataBuf: dataBuf,
-                currentAgc: 1.0
+                currentAgc: 0.72
             };
             state.audioPipeline = pipeline;
             videoEl.__vsAudioBoosted = true;
@@ -2068,13 +2092,13 @@
                     sumSq += norm * norm;
                 }
                 var rms = Math.sqrt(sumSq / dataBuf.length);
-                if (rms < 0.008) return; // Ignorar silencios
-                var targetRms = 0.15;
-                var desired = Math.min(2.8, Math.max(0.35, targetRms / rms));
-                var alpha = desired < pipeline.currentAgc ? 0.22 : 0.08;
+                if (rms < 0.006) return; // Ignorar silencios
+                var targetRms = 0.11;
+                var desired = Math.min(2.4, Math.max(0.18, targetRms / rms));
+                var alpha = desired < pipeline.currentAgc ? 0.40 : 0.06;
                 pipeline.currentAgc = pipeline.currentAgc + (desired - pipeline.currentAgc) * alpha;
-                agcGain.gain.setTargetAtTime(pipeline.currentAgc, ctx.currentTime, 0.12);
-            }, 180);
+                agcGain.gain.setTargetAtTime(pipeline.currentAgc, ctx.currentTime, 0.08);
+            }, 90);
         } catch (e) {
             // Si el origen no soporta Web Audio CORS, se reproduce normalmente con volume=1
         }
@@ -2283,6 +2307,18 @@
             return;
         }
 
+        // Si pertenece a un bloque agrupado, encolar los demás del mismo bloque para reproducirlos continuos
+        state.scheduledBlockQueue = [];
+        if (schedItem.blockGroup && schedItem.blockGroup !== "individual") {
+            var schedKey0 = schedItem.kind + ":" + (schedItem.id || schedItem.url);
+            state.scheduledQueue.forEach(function (candidate) {
+                var cKey = candidate.kind + ":" + (candidate.id || candidate.url);
+                if (cKey !== schedKey0 && candidate.blockGroup === schedItem.blockGroup && !state.failedVideos[cKey]) {
+                    state.scheduledBlockQueue.push(candidate);
+                }
+            });
+        }
+
         state.scheduledResumeIndex = state.videoIndex;
         state.scheduledResumePos = 0;
         if (state.currentKind === "youtube" && state.player && state.playerReady) {
@@ -2319,17 +2355,47 @@
 
     function finishScheduledBreak() {
         if (!state.inScheduled) return;
-        state.inScheduled = false;
         if (state.driveTimer) {
             window.clearTimeout(state.driveTimer);
             state.driveTimer = null;
         }
         var txMode = (state.config && state.config.design_settings && state.config.design_settings.scheduled_transition) || "random";
+
+        // Si hay más promocionales continuos en el mismo bloque, reproducir el siguiente sin volver a la playlist
+        if (state.scheduledBlockQueue && state.scheduledBlockQueue.length > 0) {
+            var nextInBlock = state.scheduledBlockQueue.shift();
+            if (nextInBlock) {
+                runVideoTransition(txMode, function () {
+                    state.currentItem = nextInBlock;
+                    state.currentKind = nextInBlock.kind;
+                    updateVideoBadge(nextInBlock);
+                    if (nextInBlock.kind === "youtube") {
+                        playYoutube(nextInBlock);
+                    } else if (nextInBlock.kind === "drive_preview") {
+                        playDrivePreview(nextInBlock);
+                    } else {
+                        playDirect(nextInBlock);
+                    }
+                });
+                return;
+            }
+        }
+
+        state.inScheduled = false;
         runVideoTransition(txMode, function () {
             var driveFrame = $("drive-frame");
             if (driveFrame) {
                 driveFrame.src = "about:blank";
                 driveFrame.classList.add("hidden");
+            }
+            var filePlayer = $("file-player");
+            if (filePlayer) {
+                try {
+                    filePlayer.pause();
+                    filePlayer.classList.add("hidden");
+                    filePlayer.removeAttribute("src");
+                    filePlayer.load();
+                } catch (e) {}
             }
             state.videoIndex = state.scheduledResumeIndex % Math.max(1, state.queue.length);
             var resumeItem = state.queue[state.videoIndex];
@@ -2337,19 +2403,19 @@
             state.scheduledResumePos = 0;
 
             if (resumeItem && resumeItem.kind === "youtube" && state.player && state.playerReady && resumeItem.id) {
-                var filePlayer = $("file-player");
-                if (filePlayer) {
-                    filePlayer.pause();
-                    filePlayer.classList.add("hidden");
-                }
                 var yt = $("yt-player");
                 if (yt) yt.classList.remove("hidden");
                 state.currentItem = resumeItem;
                 state.currentKind = "youtube";
                 updateVideoBadge(resumeItem);
                 try {
-                    state.player.loadVideoById({ videoId: resumeItem.id, startSeconds: Math.floor(resumePos) });
-                    state.player.playVideo();
+                    var loadedId = state.player.getVideoData ? (state.player.getVideoData() || {}).video_id : null;
+                    if (loadedId && loadedId === resumeItem.id) {
+                        state.player.playVideo();
+                    } else {
+                        state.player.loadVideoById({ videoId: resumeItem.id, startSeconds: Math.floor(resumePos) });
+                        state.player.playVideo();
+                    }
                 } catch (e) {
                     playCurrent();
                 }
