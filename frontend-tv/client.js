@@ -1496,6 +1496,20 @@
                         hideFallback();
                         showSoundToggle();
                         scheduleNextPreload();
+                        window.setTimeout(function () {
+                            try {
+                                if (state.player && state.player.getPlayerState) {
+                                    var st = state.player.getPlayerState();
+                                    if (st !== 1 && st !== 3) {
+                                        state.player.mute();
+                                        state.player.playVideo();
+                                        state.muted = true;
+                                        syncSoundButtonUI();
+                                        showSoundToggle();
+                                    }
+                                }
+                            } catch (e) {}
+                        }, 2500);
                     } catch (err) {
                         console.warn("YouTube initial play error", err);
                     }

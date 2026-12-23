@@ -107,6 +107,11 @@
   - **Capa Web Remota:** `app-tv/capacitor.config.json` y `app-mobile/capacitor.config.json` cargan directamente `https://vscreens-tv.inverpave.com` y `https://vscreens-app.inverpave.com` con `errorPath: "index.html"` de respaldo, evitando reinstalar APK por cambios JS/CSS.
   - **Versionado automático:** `build.gradle` (TV y Mobile) leen `VSCREENS_VERSION_CODE` / `VSCREENS_VERSION_NAME`; `scripts/build-apks.sh` incrementa `versionCode` automáticamente y genera `releases/version.json` con SHA-256.
   - **Odoo & In-App Updater:** `GET /app/version` en `api_public.py`; `AppUpdater.java` + `REQUEST_INSTALL_PACKAGES` en ambas APKs descargan y actualizan encima de la app instalada sin perder datos ni UUID.
+- [x] **Código AFTVnews `1021803`, Productos en Español (`es_VE`) y Cookies/Autoplay YouTube en WebView Remoto (`v5.0` / `2.1.12`) (2026-12-23):**
+  - `digital_products.xml` + BD: código `1021803` guardado en `product_vscreens_tv_apk` y en `vscreens_download_code` para incluirse en correos de bienvenida/descarga.
+  - BD `vscreens_odoo_remote_product`: actualizados los 56 productos existentes de `VenridesCafé` a español (`es_VE`).
+  - `MainActivity.java`: habilitadas cookies de terceros (`CookieManager.setAcceptThirdPartyCookies`) en `bridge.getWebView()` para el iframe de YouTube sobre origen HTTPS remoto.
+  - `frontend-tv` (`v5.0`): verificación de arranque YouTube a los `2.5 s` con fallback `mute() + playVideo()` si el primer intento queda detenido.
 
 ### Pendientes Operativos (Requieren acción en VPS / Entorno Android)
 1. **Rotar credenciales externas:** contraseña `admin` de Odoo, App Password SMTP (`info.vscreens@inverpave.com`), tokens de Uptime Kuma (y cargarlos en `/opt/vscreens/.env`).
