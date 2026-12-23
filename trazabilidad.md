@@ -112,6 +112,9 @@
   - BD `vscreens_odoo_remote_product`: actualizados los 56 productos existentes de `VenridesCafé` a español (`es_VE`).
   - `MainActivity.java`: habilitadas cookies de terceros (`CookieManager.setAcceptThirdPartyCookies`) en `bridge.getWebView()` para el iframe de YouTube sobre origen HTTPS remoto.
   - `frontend-tv` (`v5.0`): verificación de arranque YouTube a los `2.5 s` con fallback `mute() + playVideo()` si el primer intento queda detenido.
+- [x] **Proxy/Caché MP4 de Google Drive en Odoo + Precarga Anticipada en TV (`v5.1`) (2026-12-23):**
+  - `api_public.py`: añadido `/media/drive/<file_id>` con caché en disco (`/tmp/vscreens_drive_cache/`) y soporte HTTP Range (`206 Partial Content`), eliminando redirecciones a `drive.usercontent.google.com` y `<iframe>` lentos que provocaban cierres del WebView en TV.
+  - `frontend-tv` (`v5.1`): `driveToDirect` / `normalizeVideoItem` usan `/media/drive/<id>` como `direct` en `<video id="file-player">` y `scheduleNextPreload()` precarga en `#file-preloader` el próximo promocional programado desde el inicio.
 
 ### Pendientes Operativos (Requieren acción en VPS / Entorno Android)
 1. **Rotar credenciales externas:** contraseña `admin` de Odoo, App Password SMTP (`info.vscreens@inverpave.com`), tokens de Uptime Kuma (y cargarlos en `/opt/vscreens/.env`).

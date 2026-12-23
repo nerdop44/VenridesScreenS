@@ -144,7 +144,7 @@
         if (!url) return url;
         var id = extractDriveId(url);
         if (id) {
-            return "https://drive.google.com/uc?export=download&id=" + id;
+            return API_URL + "/media/drive/" + id;
         }
         return url;
     }
@@ -1100,10 +1100,11 @@
         if (driveId) {
             return {
                 raw: raw,
-                url: "https://drive.google.com/file/d/" + driveId + "/preview?autoplay=1",
-                kind: "drive_preview",
+                url: API_URL + "/media/drive/" + driveId,
+                fallbackUrl: "https://drive.google.com/file/d/" + driveId + "/preview?autoplay=1",
+                kind: "direct",
                 id: driveId,
-                title: title || "Google Drive",
+                title: title || "Promocional",
                 duration: duration,
                 intervalSeconds: intervalSeconds,
                 scheduled: !!scheduled
@@ -1651,22 +1652,30 @@
             window.clearTimeout(state.preloadTimer);
             state.preloadTimer = null;
         }
-        if (!state.queue || state.queue.length < 2) return;
-        var next = state.queue[(state.videoIndex + 1) % state.queue.length];
-        if (!next) return;
+        var targetToPreload = null;
+        if (state.scheduledQueue && state.scheduledQueue.length && !state.inScheduled) {
+            var nextSched = state.scheduledQueue[state.scheduledIndex % state.scheduledQueue.length];
+            if (nextSched && nextSched.kind === "direct") {
+                targetToPreload = nextSched;
+            }
+        }
+        if (!targetToPreload && state.queue && state.queue.length >= 2) {
+            targetToPreload = state.queue[(state.videoIndex + 1) % state.queue.length];
+        }
+        if (!targetToPreload) return;
 
         var triggerPreload = function () {
-            if (next.kind === "direct") {
+            if (targetToPreload.kind === "direct") {
                 var preloader = $("file-preloader");
-                if (preloader && preloader.getAttribute("data-src") !== next.url) {
-                    preloader.setAttribute("data-src", next.url);
-                    preloader.src = next.url;
+                if (preloader && preloader.getAttribute("data-src") !== targetToPreload.url) {
+                    preloader.setAttribute("data-src", targetToPreload.url);
+                    preloader.src = targetToPreload.url;
                     preloader.preload = "auto";
                     try { preloader.load(); } catch (e) {}
                 }
-            } else if (next.kind === "youtube" && next.id) {
+            } else if (targetToPreload.kind === "youtube" && targetToPreload.id) {
                 var img = new Image();
-                img.src = "https://i.ytimg.com/vi/" + next.id + "/hqdefault.jpg";
+                img.src = "https://i.ytimg.com/vi/" + targetToPreload.id + "/hqdefault.jpg";
             }
         };
 

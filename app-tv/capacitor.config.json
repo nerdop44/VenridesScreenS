@@ -11,7 +11,9 @@
       "vscreens-tv.inverpave.com",
       "*.youtube.com",
       "*.ytimg.com",
-      "*.googlevideo.com"
+      "*.googlevideo.com",
+      "*.google.com",
+      "*.googleusercontent.com"
     ]
   }
 }
