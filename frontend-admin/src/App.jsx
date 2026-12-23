@@ -4455,6 +4455,8 @@ const BottomBarEditor = ({ company, onChange, disabled }) => {
 };
 
 const VideoEditor = ({ company, onChange }) => {
+    const ds = (typeof company?.design_settings === 'string' ? safeParse(company.design_settings) : company?.design_settings) || {};
+    const updateDesign = (k, v) => onChange({ design_settings: { ...ds, [k]: v } });
     const rawPlaylist = Array.isArray(company?.video_playlist) ? company.video_playlist : ['', '', ''];
     const normPlaylist = [0, 1, 2].map(i => {
         const entry = rawPlaylist[i];
@@ -4493,12 +4495,25 @@ const VideoEditor = ({ company, onChange }) => {
             />
             <div className="glass-card" style={{ borderLeft: '4px solid #ef4444' }}>
                 <div className="section-title"><PlaySquare size={18} /> Fuente y Playlist (Switch Activo/Inactivo) <FieldHelp text="Selecciona si el TV reproducirá tu playlist de YouTube o tu video promocional en Google Drive. Cada video tiene su propio switch." /></div>
-                <div style={{ marginBottom: '1rem' }}>
-                    <label>Fuente Principal</label>
-                    <select value={company?.video_source || 'youtube'} onChange={e => onChange({ video_source: e.target.value })}>
-                        <option value="youtube">Playlist YouTube</option>
-                        <option value="drive">Google Drive (Video Promocional)</option>
-                    </select>
+                <div className="grid-2" style={{ marginBottom: '1rem' }}>
+                    <div>
+                        <label>Fuente Principal</label>
+                        <select value={company?.video_source || 'youtube'} onChange={e => onChange({ video_source: e.target.value })}>
+                            <option value="youtube">Playlist YouTube</option>
+                            <option value="drive">Google Drive (Video Promocional)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label>Transición entre Videos <FieldHelp text="Efecto visual al cambiar entre videos de la playlist (incluye modo aleatorio)." /></label>
+                        <select value={ds.playlist_transition || 'fade'} onChange={e => updateDesign('playlist_transition', e.target.value)}>
+                            <option value="fade">Desvanecer Suave (Fade)</option>
+                            <option value="zoom">Zoom Cinematográfico</option>
+                            <option value="slide_left">Deslizar Lateral</option>
+                            <option value="blur">Desenfoque Elegante (Blur)</option>
+                            <option value="random">🎲 Aleatorio</option>
+                            <option value="none">Sin Transición</option>
+                        </select>
+                    </div>
                 </div>
                 {normPlaylist.map((item, i) => (
                     <div key={i} style={{ marginBottom: '0.8rem', padding: '0.6rem', borderRadius: '8px', background: 'rgba(255,255,255,0.03)', opacity: item.is_active ? 1 : 0.55 }}>
@@ -4533,9 +4548,20 @@ const VideoEditor = ({ company, onChange }) => {
                         </select>
                     </div>
                     <div>
-                        <label>Frecuencia de Ads (Cada X videos) <FieldHelp text="Cantidad de videos antes de intercalar un anuncio." /></label>
-                        <input type="number" min="1" max="10" value={company?.ad_frequency || 3} onChange={e => onChange({ ad_frequency: parseInt(e.target.value) || 3 })} />
+                        <label>Transición en Promocionales <FieldHelp text="Efecto visual al entrar o salir de un promocional para evitar cortes secos." /></label>
+                        <select value={ds.scheduled_transition || 'random'} onChange={e => updateDesign('scheduled_transition', e.target.value)}>
+                            <option value="random">🎲 Aleatorio</option>
+                            <option value="fade">Desvanecer Suave (Fade)</option>
+                            <option value="zoom">Zoom Cinematográfico</option>
+                            <option value="slide_left">Deslizar Lateral</option>
+                            <option value="blur">Desenfoque Elegante (Blur)</option>
+                            <option value="none">Sin Transición</option>
+                        </select>
                     </div>
+                </div>
+                <div style={{ marginBottom: '1rem' }}>
+                    <label>Frecuencia de Ads (Cada X videos) <FieldHelp text="Cantidad de videos antes de intercalar un anuncio." /></label>
+                    <input type="number" min="1" max="10" value={company?.ad_frequency || 3} onChange={e => onChange({ ad_frequency: parseInt(e.target.value) || 3 })} />
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
                     {scheduled.map((sv, idx) => {

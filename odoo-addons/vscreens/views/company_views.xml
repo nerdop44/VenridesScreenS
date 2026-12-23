@@ -192,6 +192,9 @@
                         </page>
 
                         <page string="🎵 Playlist de Videos" name="playlist">
+                            <group string="Transición entre Videos de Playlist" col="4">
+                                <field name="ds_playlist_transition" string="Efecto de Transición"/>
+                            </group>
                             <field name="playlist_items">
                                 <list editable="bottom" string="Playlist">
                                     <field name="sequence" widget="handle"/>
@@ -207,8 +210,9 @@
                         </page>
 
                         <page string="📅 Videos Programados" name="scheduled">
-                            <group string="Orden y Frecuencia de Reproducción" col="4">
+                            <group string="Orden, Transición y Frecuencia de Reproducción" col="4">
                                 <field name="scheduled_play_mode"/>
+                                <field name="ds_scheduled_transition" string="Efecto de Transición"/>
                                 <field name="ad_frequency"/>
                                 <field name="pause_duration"/>
                             </group>

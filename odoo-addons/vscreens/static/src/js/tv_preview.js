@@ -282,6 +282,8 @@ export class VscreensTvPreviewField extends Component {
             show_bcv: pick("ds_show_bcv", "show_bcv", true) !== false,
             bcv_color: pick("ds_bcv_color", "bcv_color", "#10b981") || "#10b981",
             bcv_font: pick("ds_bcv_font", "bcv_font", "inherit") || "inherit",
+            playlist_transition: pick("ds_playlist_transition", "playlist_transition", "fade") || "fade",
+            scheduled_transition: pick("ds_scheduled_transition", "scheduled_transition", "random") || "random",
         };
 
         return draft;

@@ -246,6 +246,8 @@ class VScreenSCompany(models.Model):
     ds_show_bcv = fields.Boolean(related="design_id.show_bcv", readonly=False)
     ds_bcv_color = fields.Char(related="design_id.bcv_color", readonly=False)
     ds_bcv_font = fields.Selection(related="design_id.bcv_font", readonly=False)
+    ds_playlist_transition = fields.Selection(related="design_id.playlist_transition", readonly=False)
+    ds_scheduled_transition = fields.Selection(related="design_id.scheduled_transition", readonly=False)
     # Campos booleanos para notificaciones (se guardan en auto_notification_settings)
     notification_welcome = fields.Boolean(
         string="Bienvenida",

@@ -121,6 +121,10 @@
 - [x] **Adaptación Automática de Video Sin Zoom, Normalización de Audio y Tiempos Min/Seg Bidireccionales (`v5.3`) (2026-12-23):**
   - `frontend-tv` (`v5.3`): `.file-player` ajustado a `object-fit: contain` por defecto (cambiando a `cover` solo si la relación de aspecto coincide con la pantalla) + `boostDirectAudio()` con Web Audio API (`DynamicsCompressorNode` + `GainNode 2.2x`) para elevar audios bajos.
   - `odoo-addons/vscreens` & `frontend-admin`: equivalencia bidireccional minutos ↔ segundos (`duration_minutes`, `interval_seconds`) en Videos Programados.
+- [x] **Efectos de Transición Configurables en Playlist y Promocionales (`v5.4`) (2026-12-23):**
+  - `odoo-addons/vscreens`: añadidos `playlist_transition` (`fade` por defecto) y `scheduled_transition` (`random` por defecto) en `vscreens.design.settings`, `vscreens.company` (`ds_*`), `company_views.xml` (pestañas *Playlist de Videos* y *Videos Programados*) y `tv_preview.js`.
+  - `frontend-admin`: selectores de transición (`fade`, `zoom`, `slide_left`, `blur`, `random`, `none`) en `VideoEditor` para Playlist y Videos Programados.
+  - `frontend-tv` (`v5.4`): añadido `#video-transition-veil` y `runVideoTransition()` en `nextVideo()`, `playScheduledBreak()` y `finishScheduledBreak()` para suavizar los cambios y ocultar micro-vacíos de carga.
 
 ### Pendientes Operativos (Requieren acción en VPS / Entorno Android)
 1. **Rotar credenciales externas:** contraseña `admin` de Odoo, App Password SMTP (`info.vscreens@inverpave.com`), tokens de Uptime Kuma (y cargarlos en `/opt/vscreens/.env`).

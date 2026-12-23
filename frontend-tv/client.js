@@ -1245,6 +1245,44 @@
         }
     }
 
+    function runVideoTransition(mode, onMidpoint) {
+        var resolved = mode || "fade";
+        if (resolved === "none") {
+            if (onMidpoint) onMidpoint();
+            return;
+        }
+        var effects = ["fade", "zoom", "slide_left", "blur"];
+        if (resolved === "random") {
+            resolved = effects[Math.floor(Math.random() * effects.length)];
+        } else if (effects.indexOf(resolved) === -1) {
+            resolved = "fade";
+        }
+        var veil = $("video-transition-veil");
+        if (!veil) {
+            if (onMidpoint) onMidpoint();
+            return;
+        }
+        if (state.transitionMidTimer) {
+            window.clearTimeout(state.transitionMidTimer);
+            state.transitionMidTimer = null;
+        }
+        if (state.transitionEndTimer) {
+            window.clearTimeout(state.transitionEndTimer);
+            state.transitionEndTimer = null;
+        }
+        veil.className = "video-transition-veil";
+        void veil.offsetWidth;
+        veil.className = "video-transition-veil is-active tx-" + resolved;
+        state.transitionMidTimer = window.setTimeout(function () {
+            state.transitionMidTimer = null;
+            if (onMidpoint) onMidpoint();
+        }, 220);
+        state.transitionEndTimer = window.setTimeout(function () {
+            state.transitionEndTimer = null;
+            veil.className = "video-transition-veil";
+        }, 580);
+    }
+
     function nextVideo() {
         state.cuedId = null;
         if (state.cueTimer) {
@@ -1263,6 +1301,7 @@
             showFallback();
             return;
         }
+        var txMode = (state.config && state.config.design_settings && state.config.design_settings.playlist_transition) || "fade";
         var attempts = 0;
         do {
             state.videoIndex = (state.videoIndex + 1) % state.queue.length;
@@ -1277,7 +1316,9 @@
                     continue;
                 }
             }
-            playCurrent();
+            runVideoTransition(txMode, function () {
+                playCurrent();
+            });
             return;
         } while (attempts < state.queue.length);
 
@@ -1286,7 +1327,9 @@
             var fallbackCand = state.queue[(state.videoIndex + k) % state.queue.length];
             if (fallbackCand && !state.failedVideos[fallbackCand.kind + ":" + (fallbackCand.id || fallbackCand.url)]) {
                 state.videoIndex = (state.videoIndex + k) % state.queue.length;
-                playCurrent();
+                runVideoTransition(txMode, function () {
+                    playCurrent();
+                });
                 return;
             }
         }
@@ -2036,17 +2079,20 @@
         }
 
         state.inScheduled = true;
-        state.currentItem = schedItem;
-        state.currentKind = schedItem.kind;
-        updateVideoBadge(schedItem);
+        var txMode = (state.config && state.config.design_settings && state.config.design_settings.scheduled_transition) || "random";
+        runVideoTransition(txMode, function () {
+            state.currentItem = schedItem;
+            state.currentKind = schedItem.kind;
+            updateVideoBadge(schedItem);
 
-        if (schedItem.kind === "youtube") {
-            playYoutube(schedItem);
-        } else if (schedItem.kind === "drive_preview") {
-            playDrivePreview(schedItem);
-        } else {
-            playDirect(schedItem);
-        }
+            if (schedItem.kind === "youtube") {
+                playYoutube(schedItem);
+            } else if (schedItem.kind === "drive_preview") {
+                playDrivePreview(schedItem);
+            } else {
+                playDirect(schedItem);
+            }
+        });
     }
 
     function finishScheduledBreak() {
@@ -2056,37 +2102,40 @@
             window.clearTimeout(state.driveTimer);
             state.driveTimer = null;
         }
-        var driveFrame = $("drive-frame");
-        if (driveFrame) {
-            driveFrame.src = "about:blank";
-            driveFrame.classList.add("hidden");
-        }
-        state.videoIndex = state.scheduledResumeIndex % Math.max(1, state.queue.length);
-        var resumeItem = state.queue[state.videoIndex];
-        var resumePos = state.scheduledResumePos || 0;
-        state.scheduledResumePos = 0;
-
-        if (resumeItem && resumeItem.kind === "youtube" && state.player && state.playerReady && resumeItem.id) {
-            var filePlayer = $("file-player");
-            if (filePlayer) {
-                filePlayer.pause();
-                filePlayer.classList.add("hidden");
+        var txMode = (state.config && state.config.design_settings && state.config.design_settings.scheduled_transition) || "random";
+        runVideoTransition(txMode, function () {
+            var driveFrame = $("drive-frame");
+            if (driveFrame) {
+                driveFrame.src = "about:blank";
+                driveFrame.classList.add("hidden");
             }
-            var yt = $("yt-player");
-            if (yt) yt.classList.remove("hidden");
-            state.currentItem = resumeItem;
-            state.currentKind = "youtube";
-            updateVideoBadge(resumeItem);
-            try {
-                state.player.loadVideoById({ videoId: resumeItem.id, startSeconds: Math.floor(resumePos) });
-                state.player.playVideo();
-            } catch (e) {
+            state.videoIndex = state.scheduledResumeIndex % Math.max(1, state.queue.length);
+            var resumeItem = state.queue[state.videoIndex];
+            var resumePos = state.scheduledResumePos || 0;
+            state.scheduledResumePos = 0;
+
+            if (resumeItem && resumeItem.kind === "youtube" && state.player && state.playerReady && resumeItem.id) {
+                var filePlayer = $("file-player");
+                if (filePlayer) {
+                    filePlayer.pause();
+                    filePlayer.classList.add("hidden");
+                }
+                var yt = $("yt-player");
+                if (yt) yt.classList.remove("hidden");
+                state.currentItem = resumeItem;
+                state.currentKind = "youtube";
+                updateVideoBadge(resumeItem);
+                try {
+                    state.player.loadVideoById({ videoId: resumeItem.id, startSeconds: Math.floor(resumePos) });
+                    state.player.playVideo();
+                } catch (e) {
+                    playCurrent();
+                }
+            } else {
                 playCurrent();
             }
-        } else {
-            playCurrent();
-        }
-        scheduleNextScheduledBreak();
+            scheduleNextScheduledBreak();
+        });
     }
 
     /* ---------------------------------------------------------------------

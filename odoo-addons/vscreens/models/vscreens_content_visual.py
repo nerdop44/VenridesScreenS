@@ -330,6 +330,32 @@ class VscreensDesignSettings(models.Model):
     show_topbar_date = fields.Boolean(string="Fecha en Área de Video", default=True)
     show_live_badge = fields.Boolean(string="Badge EN VIVO", default=True)
     show_social_in_ticker = fields.Boolean(string="Redes en Marquesina", default=True)
+    playlist_transition = fields.Selection(
+        [
+            ("fade", "Desvanecer Suave (Fade)"),
+            ("zoom", "Zoom Cinematográfico"),
+            ("slide_left", "Deslizar Lateral"),
+            ("blur", "Desenfoque Elegante (Blur)"),
+            ("random", "🎲 Aleatorio"),
+            ("none", "Sin Transición"),
+        ],
+        string="Transición en Playlist",
+        default="fade",
+        help="Efecto visual al cambiar entre videos de la playlist para suavizar el corte.",
+    )
+    scheduled_transition = fields.Selection(
+        [
+            ("fade", "Desvanecer Suave (Fade)"),
+            ("zoom", "Zoom Cinematográfico"),
+            ("slide_left", "Deslizar Lateral"),
+            ("blur", "Desenfoque Elegante (Blur)"),
+            ("random", "🎲 Aleatorio"),
+            ("none", "Sin Transición"),
+        ],
+        string="Transición en Promocionales",
+        default="random",
+        help="Efecto visual al entrar o salir de un video promocional.",
+    )
     # BCV
     show_bcv = fields.Boolean(string="Mostrar Tasa BCV", default=True)
     bcv_color = fields.Char(string="Color BCV", default="#10b981")
@@ -388,6 +414,8 @@ class VscreensDesignSettings(models.Model):
             "show_bcv": self.show_bcv,
             "bcv_color": self.bcv_color,
             "bcv_font": self.bcv_font,
+            "playlist_transition": self.playlist_transition or "fade",
+            "scheduled_transition": self.scheduled_transition or "random",
         }
 
 
