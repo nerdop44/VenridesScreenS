@@ -1766,9 +1766,53 @@
         showSoundToggle();
         hideFallback();
         filePlayer.onloadedmetadata = function () {
+            try {
+                var vw = filePlayer.videoWidth || 0;
+                var vh = filePlayer.videoHeight || 0;
+                var cw = filePlayer.clientWidth || 16;
+                var ch = filePlayer.clientHeight || 9;
+                if (vw > 0 && vh > 0 && cw > 0 && ch > 0) {
+                    var vRatio = vw / vh;
+                    var cRatio = cw / ch;
+                    filePlayer.style.objectFit = Math.abs(vRatio - cRatio) < 0.14 ? "cover" : "contain";
+                } else {
+                    filePlayer.style.objectFit = "contain";
+                }
+            } catch (e) {
+                filePlayer.style.objectFit = "contain";
+            }
             scheduleNextPreload();
         };
+        boostDirectAudio(filePlayer);
         scheduleNextPreload();
+    }
+
+    function boostDirectAudio(videoEl) {
+        if (!videoEl || videoEl.__vsAudioBoosted) return;
+        try {
+            var AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return;
+            var ctx = state.audioCtx || new AudioCtx();
+            state.audioCtx = ctx;
+            if (ctx.state === "suspended" && ctx.resume) {
+                ctx.resume().catch(function () {});
+            }
+            var src = ctx.createMediaElementSource(videoEl);
+            var comp = ctx.createDynamicsCompressor();
+            comp.threshold.value = -24;
+            comp.knee.value = 18;
+            comp.ratio.value = 6;
+            comp.attack.value = 0.003;
+            comp.release.value = 0.25;
+            var gain = ctx.createGain();
+            gain.gain.value = 2.2;
+            src.connect(comp);
+            comp.connect(gain);
+            gain.connect(ctx.destination);
+            videoEl.__vsAudioBoosted = true;
+        } catch (e) {
+            // Si el origen no soporta Web Audio CORS, se reproduce normalmente con volume=1
+        }
     }
 
     function updateVideoBadge(item) {

@@ -4551,8 +4551,24 @@ const VideoEditor = ({ company, onChange }) => {
                                 </div>
                                 <input value={sv.url || ''} onChange={e => updateScheduled(idx, { url: e.target.value })} placeholder="URL de YouTube o Google Drive..." style={{ marginBottom: '0.5rem' }} />
                                 <div className="grid-2">
-                                    <div><label style={{ fontSize: '0.72rem' }}>Duración (seg)</label><input type="number" min="10" value={sv.duration || 60} onChange={e => updateScheduled(idx, { duration: parseInt(e.target.value) || 60 })} /></div>
-                                    <div><label style={{ fontSize: '0.72rem' }}>Repetir cada (min)</label><input type="number" min="0" value={sv.interval_minutes || 0} onChange={e => updateScheduled(idx, { interval_minutes: parseInt(e.target.value) || 0 })} /></div>
+                                    <div>
+                                        <label style={{ fontSize: '0.72rem' }}>
+                                            Duración: {sv.duration || 60} seg (= {((sv.duration || 60) / 60).toFixed(2)} min)
+                                        </label>
+                                        <div style={{ display: 'flex', gap: '0.4rem' }}>
+                                            <input type="number" min="5" value={sv.duration || 60} onChange={e => updateScheduled(idx, { duration: parseInt(e.target.value) || 60 })} title="Segundos" />
+                                            <input type="number" min="0.1" step="0.25" value={Number(((sv.duration || 60) / 60).toFixed(2))} onChange={e => updateScheduled(idx, { duration: Math.max(5, Math.round((parseFloat(e.target.value) || 1) * 60)) })} title="Minutos" />
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label style={{ fontSize: '0.72rem' }}>
+                                            Repetir cada: {sv.interval_minutes || 0} min (= {(sv.interval_minutes || 0) * 60} seg)
+                                        </label>
+                                        <div style={{ display: 'flex', gap: '0.4rem' }}>
+                                            <input type="number" min="0" value={sv.interval_minutes || 0} onChange={e => updateScheduled(idx, { interval_minutes: parseInt(e.target.value) || 0 })} title="Minutos" />
+                                            <input type="number" min="0" step="30" value={(sv.interval_minutes || 0) * 60} onChange={e => updateScheduled(idx, { interval_minutes: Math.max(0, Math.round((parseInt(e.target.value) || 0) / 60)) })} title="Segundos" />
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         );

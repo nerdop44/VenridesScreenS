@@ -118,6 +118,9 @@
 - [x] **Streaming Drive 0-Disco en VPS + Manejo Silencioso de Fallos en Segundo Plano (`v5.2`) (2026-12-23):**
   - `api_public.py`: `/media/drive/<file_id>` reescrito como streaming passthrough (`direct_passthrough=True`, soporte `Range` / `206` y `HEAD`) sin guardar archivos en disco del VPS.
   - `frontend-tv` (`v5.2`): `#file-preloader` detecta enlaces caídos en segundo plano antes de pausar el video principal, y `playDirect()` aplica timeout de `6 s` + salto silencioso sin congelar ni cerrar la TV.
+- [x] **Adaptación Automática de Video Sin Zoom, Normalización de Audio y Tiempos Min/Seg Bidireccionales (`v5.3`) (2026-12-23):**
+  - `frontend-tv` (`v5.3`): `.file-player` ajustado a `object-fit: contain` por defecto (cambiando a `cover` solo si la relación de aspecto coincide con la pantalla) + `boostDirectAudio()` con Web Audio API (`DynamicsCompressorNode` + `GainNode 2.2x`) para elevar audios bajos.
+  - `odoo-addons/vscreens` & `frontend-admin`: equivalencia bidireccional minutos ↔ segundos (`duration_minutes`, `interval_seconds`) en Videos Programados.
 
 ### Pendientes Operativos (Requieren acción en VPS / Entorno Android)
 1. **Rotar credenciales externas:** contraseña `admin` de Odoo, App Password SMTP (`info.vscreens@inverpave.com`), tokens de Uptime Kuma (y cargarlos en `/opt/vscreens/.env`).

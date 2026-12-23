@@ -220,7 +220,9 @@
                                     <field name="start_datetime"/>
                                     <field name="end_datetime"/>
                                     <field name="duration"/>
+                                    <field name="duration_minutes"/>
                                     <field name="interval_minutes"/>
+                                    <field name="interval_seconds" optional="show"/>
                                     <field name="is_active" widget="boolean_toggle"/>
                                 </list>
                             </field>

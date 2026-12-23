@@ -79,13 +79,60 @@ class VscreensScheduledVideoItem(models.Model):
     youtube_id = fields.Char(string="ID de YouTube", compute="_compute_youtube_id", store=True)
     start_datetime = fields.Datetime(string="Fecha y Hora de Inicio", required=True)
     end_datetime = fields.Datetime(string="Fecha y Hora de Fin")
-    duration = fields.Integer(string="Duración (segundos)", default=300, help="Duración máxima en segundos para videos de Google Drive o clips sin duración fija.")
+    duration = fields.Integer(string="Duración (seg)", default=300, help="Duración máxima en segundos para videos de Google Drive o clips sin duración fija.")
+    duration_minutes = fields.Float(
+        string="Duración (min)",
+        digits=(10, 2),
+        compute="_compute_time_equivalents",
+        inverse="_inverse_duration_minutes",
+        help="Equivalente de la duración en minutos (editable: actualiza automáticamente los segundos).",
+    )
     interval_minutes = fields.Integer(
         string="Repetir cada (min)",
         default=0,
-        help="Minutos mínimos de espera tras reproducir este video antes de volver a intercalarlo (0 = en cada ciclo).",
+        help="Minutos mínimos de espera tras reproducir este video antes de volver a intercalarlo (0 = intervalo por defecto).",
+    )
+    interval_seconds = fields.Integer(
+        string="Repetir cada (seg)",
+        compute="_compute_time_equivalents",
+        inverse="_inverse_interval_seconds",
+        help="Equivalente en segundos del intervalo de repetición (editable: actualiza los minutos).",
     )
     is_active = fields.Boolean(string="Activo", default=True, help="Activa o desactiva este video programado sin eliminarlo.")
+
+    @api.depends("duration", "interval_minutes")
+    def _compute_time_equivalents(self):
+        for rec in self:
+            rec.duration_minutes = round((rec.duration or 0) / 60.0, 2)
+            rec.interval_seconds = (rec.interval_minutes or 0) * 60
+
+    def _inverse_duration_minutes(self):
+        for rec in self:
+            rec.duration = max(5, int(round((rec.duration_minutes or 0.0) * 60.0)))
+
+    def _inverse_interval_seconds(self):
+        for rec in self:
+            rec.interval_minutes = max(0, int(round((rec.interval_seconds or 0) / 60.0)))
+
+    @api.onchange("duration")
+    def _onchange_duration(self):
+        for rec in self:
+            rec.duration_minutes = round((rec.duration or 0) / 60.0, 2)
+
+    @api.onchange("duration_minutes")
+    def _onchange_duration_minutes(self):
+        for rec in self:
+            rec.duration = max(5, int(round((rec.duration_minutes or 0.0) * 60.0)))
+
+    @api.onchange("interval_minutes")
+    def _onchange_interval_minutes(self):
+        for rec in self:
+            rec.interval_seconds = (rec.interval_minutes or 0) * 60
+
+    @api.onchange("interval_seconds")
+    def _onchange_interval_seconds(self):
+        for rec in self:
+            rec.interval_minutes = max(0, int(round((rec.interval_seconds or 0) / 60.0)))
 
     @api.depends("url")
     def _compute_youtube_id(self):

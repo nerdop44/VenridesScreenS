@@ -730,7 +730,7 @@ input {
 }
 
 .file-player {
-    object-fit: cover;
+    object-fit: contain;
     background: #000;
 }
 
