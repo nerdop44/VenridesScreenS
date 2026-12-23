@@ -4499,40 +4499,92 @@ const VideoEditor = ({ company, onChange }) => {
                 text="Activa o desactiva cada video de tu playlist con su switch, configura tu enlace de Google Drive o programa videos con intervalo de repetición y orden secuencial o aleatorio."
             />
             <div className="glass-card" style={{ borderLeft: '4px solid #10b981' }}>
-                <div className="section-title"><Volume2 size={18} /> Ecualizador Automático y Preamplificador de Audio <FieldHelp text="Estandariza el volumen entre YouTube, Google Drive y promocionales para evitar picos o caídas bruscas, y ajusta la ganancia general." /></div>
-                <div className="grid-2" style={{ alignItems: 'center', gap: '1rem' }}>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-                        <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', marginBottom: 0 }}>
+                <div className="section-title" style={{ justifyContent: 'space-between', width: '100%' }}>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                        <Volume2 size={18} /> Ecualizador Visual Común (Playlist y Programados)
+                        <FieldHelp text="Controla de forma unificada los niveles de audio, graves, medios y agudos tanto para la Playlist como para los Videos Programados." />
+                    </span>
+                    <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                        {[
+                            { label: 'Plano', low: 0, mid: 0, high: 0 },
+                            { label: 'Voz Clara', low: -2, mid: 4, high: 2 },
+                            { label: 'Equilibrado', low: 0, mid: 2, high: 1 },
+                            { label: 'Potente', low: 4, mid: 2, high: 3 }
+                        ].map(preset => (
+                            <button
+                                key={preset.label}
+                                type="button"
+                                className="btn-secondary"
+                                style={{ padding: '0.2rem 0.55rem', fontSize: '0.72rem' }}
+                                onClick={() => onChange({
+                                    design_settings: {
+                                        ...ds,
+                                        audio_eq_low: preset.low,
+                                        audio_eq_mid: preset.mid,
+                                        audio_eq_high: preset.high
+                                    }
+                                })}
+                            >
+                                {preset.label}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '1rem', marginTop: '0.75rem' }}>
+                    {[
+                        { key: 'audio_eq_low', label: 'Graves (100 Hz)', def: 0, color: '#38bdf8' },
+                        { key: 'audio_eq_mid', label: 'Medios / Voz (2.4 kHz)', def: 2, color: '#10b981' },
+                        { key: 'audio_eq_high', label: 'Agudos (8 kHz)', def: 1, color: '#a78bfa' }
+                    ].map(band => {
+                        const val = Number(ds[band.key] ?? band.def);
+                        const pct = Math.max(4, Math.min(100, ((val + 12) / 24) * 100));
+                        return (
+                            <div key={band.key} style={{ padding: '0.7rem', borderRadius: '10px', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', marginBottom: '0.45rem' }}>
+                                    <span>{band.label}</span>
+                                    <strong style={{ color: band.color }}>{val > 0 ? `+${val}` : val} dB</strong>
+                                </div>
+                                <div style={{ height: '42px', display: 'flex', alignItems: 'flex-end', gap: '4px', padding: '4px', background: 'rgba(0,0,0,0.28)', borderRadius: '6px', marginBottom: '0.45rem' }}>
+                                    {[0.55, 0.85, 1, 0.85, 0.55].map((w, idx) => (
+                                        <div key={idx} style={{ flex: 1, height: `${Math.max(10, pct * w)}%`, background: band.color, borderRadius: '3px', opacity: 0.85, transition: 'height 0.15s ease' }} />
+                                    ))}
+                                </div>
+                                <input
+                                    type="range"
+                                    min={-12}
+                                    max={12}
+                                    step={1}
+                                    value={val}
+                                    onChange={e => updateDesign(band.key, Number(e.target.value))}
+                                    style={{ width: '100%' }}
+                                />
+                            </div>
+                        );
+                    })}
+                    <div style={{ padding: '0.7rem', borderRadius: '10px', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                        <div>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', marginBottom: '0.45rem' }}>
+                                <span>Preamplificador</span>
+                                <strong style={{ color: '#f59e0b' }}>{ds.audio_preamp ?? 100}%</strong>
+                            </div>
+                            <input
+                                type="range"
+                                min={0}
+                                max={200}
+                                step={5}
+                                value={ds.audio_preamp ?? 100}
+                                onChange={e => updateDesign('audio_preamp', Number(e.target.value))}
+                                style={{ width: '100%' }}
+                            />
+                        </div>
+                        <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', marginTop: '0.5rem', fontSize: '0.78rem' }}>
                             <input
                                 type="checkbox"
                                 checked={ds.audio_auto_equalizer !== false}
                                 onChange={e => updateDesign('audio_auto_equalizer', e.target.checked)}
                             />
-                            <span>Ecualizador / Nivelador Automático (AGC + Limitador)</span>
+                            <span>Nivelador Automático (AGC)</span>
                         </label>
-                        <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', marginBottom: 0 }}>
-                            <input
-                                type="checkbox"
-                                checked={ds.show_video_errors !== false}
-                                onChange={e => updateDesign('show_video_errors', e.target.checked)}
-                            />
-                            <span>Mostrar alerta en TV si un video falla</span>
-                        </label>
-                    </div>
-                    <div>
-                        <label style={{ display: 'flex', justifyContent: 'space-between' }}>
-                            <span>Preamplificador de Audio General <FieldHelp text="0% silencia, 100% es el nivel estándar, hasta 200% amplifica videos con audio muy bajo." /></span>
-                            <strong style={{ color: '#10b981' }}>{ds.audio_preamp ?? 100}%</strong>
-                        </label>
-                        <input
-                            type="range"
-                            min={0}
-                            max={200}
-                            step={5}
-                            value={ds.audio_preamp ?? 100}
-                            onChange={e => updateDesign('audio_preamp', Number(e.target.value))}
-                            style={{ width: '100%' }}
-                        />
                     </div>
                 </div>
             </div>

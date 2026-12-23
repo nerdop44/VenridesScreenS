@@ -130,6 +130,10 @@
   - `odoo-addons/vscreens`: añadidos `audio_auto_equalizer`, `audio_preamp` (`0-200%`) y `show_video_errors` en `vscreens.design.settings`, `vscreens.company` (`ds_*`), `company_views.xml` y `tv_preview.js`; añadidos `last_video_error` / `last_video_error_at` en `vscreens.device` y endpoint `POST /devices/<uuid>/video-error` en `api_devices.py`.
   - `frontend-admin`: controles de Ecualizador Automático, Preamplificador (`0-200%`) y alertas en `VideoEditor`, más aviso de último error de video en tarjetas de pantallas.
   - `frontend-tv` (`v5.5`): cadena Web Audio completa (EQ 3 bandas + Compresor + AGC RMS dinámico + Limitador + Preamplificador) sincronizada con volumen de YouTube, alertas en pantalla (`#video-toast`), respaldo automático a iframe Drive y recuperación de cola fallida cada `45 s`.
+- [x] **Ecualizador Visual Común, Corrección de Programados en Modo Aleatorio y Alertas Solo en Paneles (`v5.6`) (2026-12-23):**
+  - `frontend-tv` (`v5.6`): corregido `buildQueue()` para calcular `queueSignature` antes de mezclar `scheduledItems` en modo `random` (evitando reinicios del temporizador cada `10 s`); eliminados todos los avisos visibles de error en TV (el reporte permanece silencioso hacia Odoo/Panel Web); aplicadas bandas configurables `audio_eq_low`, `audio_eq_mid`, `audio_eq_high` (`-12..+12 dB`) de forma común para Playlist y Programados.
+  - `odoo-addons/vscreens` & `frontend-admin`: añadidos `audio_eq_low`, `audio_eq_mid`, `audio_eq_high` y widget de **Ecualizador Visual Común** con medidores de barras, sliders y presets (`Plano`, `Voz Clara`, `Equilibrado`, `Potente`).
+  - `api_public.py`: corregida respuesta `HEAD /media/drive/<file_id>` para no emitir `Content-Length: 0` ni duplicar cabeceras CORS.
 
 ### Pendientes Operativos (Requieren acción en VPS / Entorno Android)
 1. **Rotar credenciales externas:** contraseña `admin` de Odoo, App Password SMTP (`info.vscreens@inverpave.com`), tokens de Uptime Kuma (y cargarlos en `/opt/vscreens/.env`).

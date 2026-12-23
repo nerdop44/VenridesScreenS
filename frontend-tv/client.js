@@ -57,6 +57,9 @@
         failedRetryTimer: null,
         audioAutoEq: true,
         audioPreamp: 100,
+        audioEqLow: 0,
+        audioEqMid: 2,
+        audioEqHigh: 1,
         audioPipeline: null,
         toastTimer: null,
         player: null,
@@ -1155,20 +1158,11 @@
 
         var queue = [];
 
-        var scheduledItems = [];
+        var scheduledRaw = [];
         state.lastScheduled.forEach(function (entry) {
             var item = normalizeVideoItem(entry, true);
-            if (item) scheduledItems.push(item);
+            if (item) scheduledRaw.push(item);
         });
-        if (data && data.scheduled_play_mode === "random" && scheduledItems.length > 1) {
-            for (var s = scheduledItems.length - 1; s > 0; s--) {
-                var r = Math.floor(Math.random() * (s + 1));
-                var tmp = scheduledItems[s];
-                scheduledItems[s] = scheduledItems[r];
-                scheduledItems[r] = tmp;
-            }
-        }
-        state.scheduledQueue = scheduledItems;
 
         if (data && data.video_source === "drive" && data.google_drive_link) {
             var primaryDrive = normalizeVideoItem(data.google_drive_link, false);
@@ -1184,19 +1178,34 @@
             }
         }
 
-        if (!queue.length && scheduledItems.length) {
-            scheduledItems.forEach(function (item) { queue.push(item); });
+        if (!queue.length && scheduledRaw.length) {
+            scheduledRaw.forEach(function (item) { queue.push(item); });
         }
 
         var signature = JSON.stringify({
             q: queue.map(function (item) { return item.kind + ":" + (item.id || item.url); }),
-            s: scheduledItems.map(function (item) { return item.kind + ":" + (item.id || item.url) + ":" + (item.duration || 0) + ":" + (item.intervalSeconds || 0); })
+            s: scheduledRaw.map(function (item) { return item.kind + ":" + (item.id || item.url) + ":" + (item.duration || 0) + ":" + (item.intervalSeconds || 0); }),
+            m: (data && data.scheduled_play_mode) || "sequential"
         });
 
         if (signature === state.queueSignature) {
             setupAdFrequency(data);
+            if (!state.scheduledTimer && !state.inScheduled && state.scheduledQueue.length) {
+                scheduleNextScheduledBreak();
+            }
             return;
         }
+
+        var scheduledItems = scheduledRaw.slice();
+        if (data && data.scheduled_play_mode === "random" && scheduledItems.length > 1) {
+            for (var s = scheduledItems.length - 1; s > 0; s--) {
+                var r = Math.floor(Math.random() * (s + 1));
+                var tmp = scheduledItems[s];
+                scheduledItems[s] = scheduledItems[r];
+                scheduledItems[r] = tmp;
+            }
+        }
+        state.scheduledQueue = scheduledItems;
 
         state.queue = queue;
         state.queueSignature = signature;
@@ -1797,7 +1806,6 @@
                         intervalSeconds: item.intervalSeconds,
                         _driveIframeTried: true
                     };
-                    showVideoToast("Reproduciendo respaldo de Drive para: " + (item.title || "Video"), "info", 3500);
                     playDrivePreview(fallbackItem);
                     return;
                 }
@@ -1893,10 +1901,7 @@
         if (!item) return;
         var key = item.kind + ":" + (item.id || item.url);
         state.failedVideos[key] = true;
-        var design = (state.config && state.config.design_settings) || {};
-        if (design.show_video_errors !== false) {
-            showVideoToast("⚠ Video no reproducible: " + (item.title || "Video") + " (" + reasonText + "). Saltando...", "warn", 5500);
-        }
+        console.warn("VScreenS video error:", item.title || item.url, reasonCode, reasonText);
         if (!previewCompanyId && state.uuid && !state.reportedErrors[key]) {
             state.reportedErrors[key] = true;
             fetch(API_URL + "/devices/" + encodeURIComponent(state.uuid) + "/video-error", {
@@ -1930,21 +1935,30 @@
                 var p = Number(design.audio_preamp);
                 if (isFinite(p)) state.audioPreamp = Math.max(0, Math.min(200, p));
             }
+            if (design.audio_eq_low !== undefined && design.audio_eq_low !== null) {
+                var bl = Number(design.audio_eq_low);
+                if (isFinite(bl)) state.audioEqLow = Math.max(-12, Math.min(12, bl));
+            }
+            if (design.audio_eq_mid !== undefined && design.audio_eq_mid !== null) {
+                var bm = Number(design.audio_eq_mid);
+                if (isFinite(bm)) state.audioEqMid = Math.max(-12, Math.min(12, bm));
+            }
+            if (design.audio_eq_high !== undefined && design.audio_eq_high !== null) {
+                var bh = Number(design.audio_eq_high);
+                if (isFinite(bh)) state.audioEqHigh = Math.max(-12, Math.min(12, bh));
+            }
         }
         var preampRatio = Math.max(0, Math.min(2.0, state.audioPreamp / 100));
         if (state.audioPipeline) {
             var pl = state.audioPipeline;
             var now = pl.ctx.currentTime;
             pl.preampGain.gain.setTargetAtTime(preampRatio, now, 0.08);
+            pl.lowShelf.gain.setTargetAtTime(state.audioEqLow, now, 0.1);
+            pl.midPresence.gain.setTargetAtTime(state.audioEqMid, now, 0.1);
+            pl.highShelf.gain.setTargetAtTime(state.audioEqHigh, now, 0.1);
             if (state.audioAutoEq) {
-                pl.lowShelf.gain.setTargetAtTime(-1.5, now, 0.1);
-                pl.midPresence.gain.setTargetAtTime(2.0, now, 0.1);
-                pl.highShelf.gain.setTargetAtTime(1.0, now, 0.1);
                 pl.comp.ratio.setTargetAtTime(4, now, 0.1);
             } else {
-                pl.lowShelf.gain.setTargetAtTime(0, now, 0.1);
-                pl.midPresence.gain.setTargetAtTime(0, now, 0.1);
-                pl.highShelf.gain.setTargetAtTime(0, now, 0.1);
                 pl.comp.ratio.setTargetAtTime(1, now, 0.1);
                 pl.agcGain.gain.setTargetAtTime(1.0, now, 0.1);
             }
@@ -1972,22 +1986,22 @@
             }
             var src = ctx.createMediaElementSource(videoEl);
 
-            // EQ de 3 bandas para claridad de voz y control de graves en TV
+            // EQ de 3 bandas configurable (común para Playlist y Programados)
             var lowShelf = ctx.createBiquadFilter();
             lowShelf.type = "lowshelf";
             lowShelf.frequency.value = 100;
-            lowShelf.gain.value = state.audioAutoEq ? -1.5 : 0;
+            lowShelf.gain.value = state.audioEqLow || 0;
 
             var midPresence = ctx.createBiquadFilter();
             midPresence.type = "peaking";
             midPresence.frequency.value = 2400;
             midPresence.Q.value = 0.9;
-            midPresence.gain.value = state.audioAutoEq ? 2.0 : 0;
+            midPresence.gain.value = state.audioEqMid !== undefined ? state.audioEqMid : 2;
 
             var highShelf = ctx.createBiquadFilter();
             highShelf.type = "highshelf";
             highShelf.frequency.value = 8000;
-            highShelf.gain.value = state.audioAutoEq ? 1.0 : 0;
+            highShelf.gain.value = state.audioEqHigh !== undefined ? state.audioEqHigh : 1;
 
             // Compresor suave
             var comp = ctx.createDynamicsCompressor();

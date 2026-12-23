@@ -367,6 +367,21 @@ class VscreensDesignSettings(models.Model):
         default=100,
         help="Ganancia general de salida de audio en la TV (0% a 200%, 100% = nivel estándar).",
     )
+    audio_eq_low = fields.Integer(
+        string="Ecualizador Graves (dB)",
+        default=0,
+        help="Ajuste de frecuencias graves (-12 a +12 dB) común para Playlist y Programados.",
+    )
+    audio_eq_mid = fields.Integer(
+        string="Ecualizador Medios / Voz (dB)",
+        default=2,
+        help="Ajuste de frecuencias medias/voz (-12 a +12 dB) común para Playlist y Programados.",
+    )
+    audio_eq_high = fields.Integer(
+        string="Ecualizador Agudos (dB)",
+        default=1,
+        help="Ajuste de frecuencias agudas (-12 a +12 dB) común para Playlist y Programados.",
+    )
     show_video_errors = fields.Boolean(
         string="Mostrar Alertas de Videos Fallidos",
         default=True,
@@ -434,7 +449,10 @@ class VscreensDesignSettings(models.Model):
             "scheduled_transition": self.scheduled_transition or "random",
             "audio_auto_equalizer": self.audio_auto_equalizer,
             "audio_preamp": self.audio_preamp if self.audio_preamp is not False else 100,
-            "show_video_errors": self.show_video_errors,
+            "audio_eq_low": self.audio_eq_low if self.audio_eq_low is not False else 0,
+            "audio_eq_mid": self.audio_eq_mid if self.audio_eq_mid is not False else 2,
+            "audio_eq_high": self.audio_eq_high if self.audio_eq_high is not False else 1,
+            "show_video_errors": False,
         }
 
 
