@@ -3,6 +3,8 @@
   "appName": "VScreenS TV",
   "webDir": "dist",
   "server": {
+    "url": "https://vscreens-tv.inverpave.com",
+    "errorPath": "index.html",
     "androidScheme": "https",
     "allowNavigation": [
       "vscreens-api.inverpave.com",

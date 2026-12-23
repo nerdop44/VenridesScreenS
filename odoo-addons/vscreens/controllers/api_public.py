@@ -229,6 +229,28 @@ class VScreenSPublicController(http.Controller):
         request.env["vscreens.benry"].sudo().clear_session(session_id)
         return json_response({"status": "ok"})
 
+    @http.route("/app/version", type="http", auth="public", methods=["GET", "OPTIONS"], csrf=False, cors="*", save_session=False)
+    def app_version(self, platform=None, **kwargs):
+        import json as _json
+        version_file = "/opt/vscreens/releases/version.json"
+        data = {}
+        if os.path.exists(version_file):
+            try:
+                with open(version_file, "r", encoding="utf-8") as fh:
+                    data = _json.load(fh) or {}
+            except Exception:
+                data = {}
+        if platform in ("tv", "mobile"):
+            entry = data.get(platform) or {
+                "version_code": 10,
+                "version_name": "2.1.10",
+                "apk_url": f"https://vscreens-api.inverpave.com/downloads/{platform}",
+                "sha256": "",
+                "force": False,
+            }
+            return json_response(entry)
+        return json_response(data)
+
     @http.route("/downloads/tv", type="http", auth="public", methods=["GET", "OPTIONS"], csrf=False, cors="*", save_session=False)
     def download_tv(self, **kwargs):
         path = request.env["ir.config_parameter"].sudo().get_str(

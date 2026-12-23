@@ -45,6 +45,17 @@ if [ -z "${VSCREENS_KEYSTORE_PASSWORD:-}" ]; then
     exit 1
 fi
 
+RELEASES="$ROOT/releases"
+mkdir -p "$RELEASES"
+PREV_CODE=9
+if [ -f "$RELEASES/version.json" ]; then
+    PREV_CODE="$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(int(d.get("tv",{}).get("version_code",9)))' "$RELEASES/version.json" 2>/dev/null || echo 9)"
+fi
+VSCREENS_VERSION_CODE="${VSCREENS_VERSION_CODE:-$((PREV_CODE + 1))}"
+VSCREENS_VERSION_NAME="${VSCREENS_VERSION_NAME:-2.1.${VSCREENS_VERSION_CODE}}"
+export VSCREENS_VERSION_CODE VSCREENS_VERSION_NAME
+echo "==> Versión de compilación: code=$VSCREENS_VERSION_CODE name=$VSCREENS_VERSION_NAME"
+
 echo "==> APK móvil (panel cliente/master)"
 cd "$ROOT/app-mobile"
 npm ci --no-audit --no-fund
@@ -67,6 +78,31 @@ mkdir -p "$RELEASES"
 cp "$ROOT/app-mobile/android/app/build/outputs/apk/release/app-release.apk" "$RELEASES/VScreenS_Mobile.apk"
 cp "$ROOT/app-tv/android/app/build/outputs/apk/release/app-release.apk" "$RELEASES/VScreenS_TV.apk"
 chmod 644 "$RELEASES"/*.apk
+
+TV_SHA="$(sha256sum "$RELEASES/VScreenS_TV.apk" | awk '{print $1}')"
+MOB_SHA="$(sha256sum "$RELEASES/VScreenS_Mobile.apk" | awk '{print $1}')"
+python3 - <<PYEOF
+import json
+data = {
+    "tv": {
+        "version_code": int("${VSCREENS_VERSION_CODE}"),
+        "version_name": "${VSCREENS_VERSION_NAME}",
+        "apk_url": "https://vscreens-api.inverpave.com/downloads/tv",
+        "sha256": "${TV_SHA}",
+        "force": False,
+    },
+    "mobile": {
+        "version_code": int("${VSCREENS_VERSION_CODE}"),
+        "version_name": "${VSCREENS_VERSION_NAME}",
+        "apk_url": "https://vscreens-api.inverpave.com/downloads/mobile",
+        "sha256": "${MOB_SHA}",
+        "force": False,
+    },
+}
+with open("${RELEASES}/version.json", "w", encoding="utf-8") as fh:
+    json.dump(data, fh, indent=2)
+PYEOF
+chmod 644 "$RELEASES/version.json"
 
 echo "==> Resultados"
 ls -lh "$RELEASES/VScreenS_Mobile.apk" "$RELEASES/VScreenS_TV.apk"

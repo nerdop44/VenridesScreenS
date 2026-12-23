@@ -103,6 +103,10 @@
 - [x] **Auditoría y Estabilización APK TV (Decodificador, RenderProcessGone, Debounce Back, largeHeap) (`v4.8`) (2026-12-22):**
   - `frontend-tv`: eliminado segundo `YT.Player` oculto (`#yt-preloader`) que competía por el decodificador hardware de Android TV causando brincos/congelamientos/cierres; eliminado disparo innecesario de `handleAppResume` en `window.focus`.
   - `app-tv/android`: añadido `android:hardwareAccelerated="true"` y `android:largeHeap="true"` en `AndroidManifest.xml`; `MainActivity.java` añade `onRenderProcessGone()` (recuperación sin cerrar la app) y debounce de `280 ms` en `handleBackInput()`.
+- [x] **Auto-actualización OTA Web + Auto-Updater APK Nativo sin desinstalar (2026-12-23):**
+  - **Capa Web Remota:** `app-tv/capacitor.config.json` y `app-mobile/capacitor.config.json` cargan directamente `https://vscreens-tv.inverpave.com` y `https://vscreens-app.inverpave.com` con `errorPath: "index.html"` de respaldo, evitando reinstalar APK por cambios JS/CSS.
+  - **Versionado automático:** `build.gradle` (TV y Mobile) leen `VSCREENS_VERSION_CODE` / `VSCREENS_VERSION_NAME`; `scripts/build-apks.sh` incrementa `versionCode` automáticamente y genera `releases/version.json` con SHA-256.
+  - **Odoo & In-App Updater:** `GET /app/version` en `api_public.py`; `AppUpdater.java` + `REQUEST_INSTALL_PACKAGES` en ambas APKs descargan y actualizan encima de la app instalada sin perder datos ni UUID.
 
 ### Pendientes Operativos (Requieren acción en VPS / Entorno Android)
 1. **Rotar credenciales externas:** contraseña `admin` de Odoo, App Password SMTP (`info.vscreens@inverpave.com`), tokens de Uptime Kuma (y cargarlos en `/opt/vscreens/.env`).

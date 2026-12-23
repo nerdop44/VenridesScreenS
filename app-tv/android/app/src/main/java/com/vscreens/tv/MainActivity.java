@@ -62,6 +62,7 @@ public class MainActivity extends BridgeActivity {
 
         setupMediaSession();
         handleSearchIntent(getIntent());
+        AppUpdater.checkInBackground(this, "tv");
     }
 
     private void setupMediaSession() {

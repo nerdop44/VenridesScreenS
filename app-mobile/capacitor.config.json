@@ -3,6 +3,8 @@
   "appName": "VScreenS",
   "webDir": "dist",
   "server": {
+    "url": "https://vscreens-app.inverpave.com",
+    "errorPath": "index.html",
     "androidScheme": "https"
   }
 }
