@@ -2236,6 +2236,11 @@ function App() {
                                                             <div>
                                                                 <div style={{ fontWeight: 'bold' }}>{d.name}</div>
                                                                 <div style={{ fontSize: '0.7rem', opacity: 0.5 }}>UUID: {d.uuid}</div>
+                                                                {d.last_video_error && (
+                                                                    <div style={{ fontSize: '0.72rem', color: '#f59e0b', marginTop: '0.25rem' }}>
+                                                                        ⚠ {d.last_video_error}
+                                                                    </div>
+                                                                )}
                                                             </div>
                                                         </div>
                                                         <span style={{ fontSize: '0.7rem', background: d.is_online ? 'rgba(16, 185, 129, 0.1)' : 'rgba(100, 116, 139, 0.15)', color: d.is_online ? '#10b981' : '#94a3b8', padding: '2px 8px', borderRadius: '4px' }}>
@@ -4493,6 +4498,44 @@ const VideoEditor = ({ company, onChange }) => {
                 title="Guía de Contenido TV, Playlist y Programados"
                 text="Activa o desactiva cada video de tu playlist con su switch, configura tu enlace de Google Drive o programa videos con intervalo de repetición y orden secuencial o aleatorio."
             />
+            <div className="glass-card" style={{ borderLeft: '4px solid #10b981' }}>
+                <div className="section-title"><Volume2 size={18} /> Ecualizador Automático y Preamplificador de Audio <FieldHelp text="Estandariza el volumen entre YouTube, Google Drive y promocionales para evitar picos o caídas bruscas, y ajusta la ganancia general." /></div>
+                <div className="grid-2" style={{ alignItems: 'center', gap: '1rem' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                        <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', marginBottom: 0 }}>
+                            <input
+                                type="checkbox"
+                                checked={ds.audio_auto_equalizer !== false}
+                                onChange={e => updateDesign('audio_auto_equalizer', e.target.checked)}
+                            />
+                            <span>Ecualizador / Nivelador Automático (AGC + Limitador)</span>
+                        </label>
+                        <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', marginBottom: 0 }}>
+                            <input
+                                type="checkbox"
+                                checked={ds.show_video_errors !== false}
+                                onChange={e => updateDesign('show_video_errors', e.target.checked)}
+                            />
+                            <span>Mostrar alerta en TV si un video falla</span>
+                        </label>
+                    </div>
+                    <div>
+                        <label style={{ display: 'flex', justifyContent: 'space-between' }}>
+                            <span>Preamplificador de Audio General <FieldHelp text="0% silencia, 100% es el nivel estándar, hasta 200% amplifica videos con audio muy bajo." /></span>
+                            <strong style={{ color: '#10b981' }}>{ds.audio_preamp ?? 100}%</strong>
+                        </label>
+                        <input
+                            type="range"
+                            min={0}
+                            max={200}
+                            step={5}
+                            value={ds.audio_preamp ?? 100}
+                            onChange={e => updateDesign('audio_preamp', Number(e.target.value))}
+                            style={{ width: '100%' }}
+                        />
+                    </div>
+                </div>
+            </div>
             <div className="glass-card" style={{ borderLeft: '4px solid #ef4444' }}>
                 <div className="section-title"><PlaySquare size={18} /> Fuente y Playlist (Switch Activo/Inactivo) <FieldHelp text="Selecciona si el TV reproducirá tu playlist de YouTube o tu video promocional en Google Drive. Cada video tiene su propio switch." /></div>
                 <div className="grid-2" style={{ marginBottom: '1rem' }}>

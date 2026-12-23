@@ -336,7 +336,17 @@ class VScreenSPublicController(http.Controller):
         if not _re.match(r"^[A-Za-z0-9_-]{15,80}$", file_id or ""):
             return error(400, "ID inválido")
 
+        cors_headers = [
+            ("Access-Control-Allow-Origin", "*"),
+            ("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS"),
+            ("Access-Control-Allow-Headers", "Range, Content-Type, Origin, Accept"),
+            ("Access-Control-Expose-Headers", "Content-Length, Content-Range, Accept-Ranges, Content-Type"),
+        ]
+        if request.httprequest.method == "OPTIONS":
+            return request.make_response(b"", headers=cors_headers)
+
         dl_url = f"https://drive.google.com/uc?export=download&id={file_id}"
+        uc_confirm_url = f"https://drive.usercontent.google.com/download?id={file_id}&export=download&confirm=t"
         req_headers = {"User-Agent": "Mozilla/5.0"}
         range_header = request.httprequest.headers.get("Range")
         if range_header:
@@ -345,13 +355,17 @@ class VScreenSPublicController(http.Controller):
         try:
             if request.httprequest.method == "HEAD":
                 resp = requests.head(dl_url, headers=req_headers, timeout=12, allow_redirects=True)
-                if resp.status_code >= 400:
-                    resp = requests.get(dl_url, headers=req_headers, stream=True, timeout=12, allow_redirects=True)
-                    resp.close()
                 ctype = (resp.headers.get("Content-Type") or "").lower()
-                if "text/html" in ctype:
+                if resp.status_code >= 400 or "text/html" in ctype:
+                    resp = requests.head(uc_confirm_url, headers=req_headers, timeout=12, allow_redirects=True)
+                    ctype = (resp.headers.get("Content-Type") or "").lower()
+                    if resp.status_code >= 400 or "text/html" in ctype:
+                        resp = requests.get(uc_confirm_url, headers=req_headers, stream=True, timeout=12, allow_redirects=True)
+                        ctype = (resp.headers.get("Content-Type") or "").lower()
+                        resp.close()
+                if "text/html" in ctype or resp.status_code >= 400:
                     return error(422, "El video de Google Drive no es accesible directamente")
-                headers = [
+                headers = list(cors_headers) + [
                     ("Content-Type", resp.headers.get("Content-Type") or "video/mp4"),
                     ("Accept-Ranges", resp.headers.get("Accept-Ranges") or "bytes"),
                     ("Cache-Control", "public, max-age=3600"),
@@ -364,9 +378,13 @@ class VScreenSPublicController(http.Controller):
             ctype = (resp.headers.get("Content-Type") or "").lower()
             if "text/html" in ctype or resp.status_code >= 400:
                 resp.close()
+                resp = requests.get(uc_confirm_url, headers=req_headers, stream=True, timeout=20, allow_redirects=True)
+                ctype = (resp.headers.get("Content-Type") or "").lower()
+            if "text/html" in ctype or resp.status_code >= 400:
+                resp.close()
                 return error(422, "El video de Google Drive no es accesible directamente")
 
-            out_headers = [
+            out_headers = list(cors_headers) + [
                 ("Content-Type", resp.headers.get("Content-Type") or "video/mp4"),
                 ("Accept-Ranges", resp.headers.get("Accept-Ranges") or "bytes"),
                 ("Cache-Control", "public, max-age=3600"),

@@ -248,6 +248,9 @@ class VScreenSCompany(models.Model):
     ds_bcv_font = fields.Selection(related="design_id.bcv_font", readonly=False)
     ds_playlist_transition = fields.Selection(related="design_id.playlist_transition", readonly=False)
     ds_scheduled_transition = fields.Selection(related="design_id.scheduled_transition", readonly=False)
+    ds_audio_auto_equalizer = fields.Boolean(related="design_id.audio_auto_equalizer", readonly=False)
+    ds_audio_preamp = fields.Integer(related="design_id.audio_preamp", readonly=False)
+    ds_show_video_errors = fields.Boolean(related="design_id.show_video_errors", readonly=False)
     # Campos booleanos para notificaciones (se guardan en auto_notification_settings)
     notification_welcome = fields.Boolean(
         string="Bienvenida",

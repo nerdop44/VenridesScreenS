@@ -182,6 +182,11 @@
                                 <field name="ds_show_live_badge" widget="boolean_toggle" string="Mostrar Badge EN VIVO"/>
                                 <field name="ds_show_topbar_date" widget="boolean_toggle" string="Mostrar Fecha en Video"/>
                             </group>
+                            <group string="Audio, Ecualizador Automático y Alertas" col="4">
+                                <field name="ds_audio_auto_equalizer" widget="boolean_toggle" string="Ecualizador Automático"/>
+                                <field name="ds_audio_preamp" string="Preamplificador General (%)"/>
+                                <field name="ds_show_video_errors" widget="boolean_toggle" string="Alertas de Video en TV"/>
+                            </group>
                             <group string="Control YouTube desde la TV" col="4">
                                 <field name="allow_tv_youtube_control" widget="boolean_toggle"/>
                                 <field name="tv_youtube_control_minutes"/>

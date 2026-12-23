@@ -356,6 +356,22 @@ class VscreensDesignSettings(models.Model):
         default="random",
         help="Efecto visual al entrar o salir de un video promocional.",
     )
+    # Audio y Alertas de Video
+    audio_auto_equalizer = fields.Boolean(
+        string="Ecualizador Automático de Audio",
+        default=True,
+        help="Estandariza automáticamente el volumen entre YouTube, Google Drive y promocionales para evitar picos o caídas bruscas.",
+    )
+    audio_preamp = fields.Integer(
+        string="Preamplificador de Audio (%)",
+        default=100,
+        help="Ganancia general de salida de audio en la TV (0% a 200%, 100% = nivel estándar).",
+    )
+    show_video_errors = fields.Boolean(
+        string="Mostrar Alertas de Videos Fallidos",
+        default=True,
+        help="Muestra un aviso discreto en pantalla cuando un video no puede reproducirse y se omite automáticamente.",
+    )
     # BCV
     show_bcv = fields.Boolean(string="Mostrar Tasa BCV", default=True)
     bcv_color = fields.Char(string="Color BCV", default="#10b981")
@@ -416,6 +432,9 @@ class VscreensDesignSettings(models.Model):
             "bcv_font": self.bcv_font,
             "playlist_transition": self.playlist_transition or "fade",
             "scheduled_transition": self.scheduled_transition or "random",
+            "audio_auto_equalizer": self.audio_auto_equalizer,
+            "audio_preamp": self.audio_preamp if self.audio_preamp is not False else 100,
+            "show_video_errors": self.show_video_errors,
         }
 
 

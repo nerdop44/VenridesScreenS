@@ -41,6 +41,22 @@ class VScreenSDeviceController(http.Controller):
             msg.sudo().write({"is_read": True})
         return json_response({"status": "ok"})
 
+    @http.route("/devices/<string:device_uuid>/video-error", type="http", auth="public", methods=["POST", "OPTIONS"], csrf=False, cors="*", save_session=False)
+    def report_video_error(self, device_uuid, **kwargs):
+        device = device_or_404(device_uuid)
+        if not device:
+            return error(404, "Dispositivo no registrado")
+        data = payload()
+        title = (data.get("title") or "Video").strip()[:120]
+        url = (data.get("url") or "").strip()[:240]
+        reason = (data.get("reason") or "Error de reproducción").strip()[:200]
+        summary = f"[{reason}] {title}" + (f" ({url})" if url else "")
+        device.sudo().write({
+            "last_video_error": summary[:500],
+            "last_video_error_at": fields.Datetime.now(),
+        })
+        return json_response({"status": "ok"})
+
     @http.route("/devices/validate-code", type="http", auth="public", methods=["POST", "OPTIONS"], csrf=False, cors="*", save_session=False)
     def validate_code(self, **kwargs):
         ip = client_ip()

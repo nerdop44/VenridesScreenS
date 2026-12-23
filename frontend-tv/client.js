@@ -53,6 +53,12 @@
         lastScheduled: [],
         videoIndex: 0,
         failedVideos: {},
+        reportedErrors: {},
+        failedRetryTimer: null,
+        audioAutoEq: true,
+        audioPreamp: 100,
+        audioPipeline: null,
+        toastTimer: null,
         player: null,
         playerReady: false,
         playerLoading: false,
@@ -341,6 +347,7 @@
         hideOverlay("kill-switch");
 
         applyTheme(data, design);
+        applyAudioSettings(design);
         applyBrand(data, design);
         buildSidebar(sidebarItems, menus, design);
         buildOdooWidget(data.odoo_widget);
@@ -1335,6 +1342,13 @@
         }
 
         showFallback();
+        if (!state.failedRetryTimer && state.queue.length) {
+            state.failedRetryTimer = window.setTimeout(function () {
+                state.failedRetryTimer = null;
+                state.failedVideos = {};
+                playCurrent();
+            }, 45000);
+        }
     }
 
     /* --- YouTube --------------------------------------------------------- */
@@ -1412,7 +1426,7 @@
                         state.playerLoading = false;
                         state.playerFresh = true;
                         try {
-                            event.target.setVolume(100);
+                            event.target.setVolume(getYoutubeTargetVolume());
                             if (state.muted) {
                                 event.target.mute();
                             } else {
@@ -1456,7 +1470,21 @@
                         }
                     },
                     onError: function (event) {
-                        console.warn("YouTube error", event && event.data);
+                        var errCode = event && event.data;
+                        console.warn("YouTube error", errCode);
+                        var errReason = "Error de YouTube (" + (errCode || "desconocido") + ")";
+                        if (errCode === 101 || errCode === 150) {
+                            errReason = "El propietario bloqueó la reproducción externa (Error " + errCode + ")";
+                        } else if (errCode === 100) {
+                            errReason = "Video no disponible o privado";
+                        } else if (errCode === 2) {
+                            errReason = "ID de video inválido";
+                        } else if (errCode === 5) {
+                            errReason = "Error de reproductor HTML5";
+                        }
+                        if (state.currentItem) {
+                            reportVideoFailure(state.currentItem, "YT_" + (errCode || "ERR"), errReason);
+                        }
                         if (state.inPriority) {
                             finishPriority();
                             return;
@@ -1468,10 +1496,6 @@
                         if (state.manualOverride) {
                             playRelatedNext();
                             return;
-                        }
-                        var item = state.currentItem;
-                        if (item) {
-                            state.failedVideos[item.kind + ":" + (item.id || item.url)] = true;
                         }
                         window.setTimeout(nextVideo, 700);
                     }
@@ -1760,24 +1784,45 @@
         filePlayer.loop = state.queue.length === 1 && !state.inScheduled && !state.inPriority;
         filePlayer.src = item.url;
         var directReady = false;
+        var handleDirectFail = function (reason) {
+            if (item && item.url && item.url.indexOf("/media/drive/") !== -1 && !item._driveIframeTried) {
+                var m = item.url.match(/\/media\/drive\/([A-Za-z0-9_-]+)/);
+                if (m && m[1]) {
+                    var fallbackItem = {
+                        kind: "drive_preview",
+                        id: m[1],
+                        url: "https://drive.google.com/file/d/" + m[1] + "/preview",
+                        title: item.title,
+                        scheduled: item.scheduled,
+                        intervalSeconds: item.intervalSeconds,
+                        _driveIframeTried: true
+                    };
+                    showVideoToast("Reproduciendo respaldo de Drive para: " + (item.title || "Video"), "info", 3500);
+                    playDrivePreview(fallbackItem);
+                    return;
+                }
+            }
+            reportVideoFailure(item, "DIRECT_ERR", reason);
+            if (state.inPriority) finishPriority();
+            else if (state.inScheduled) finishScheduledBreak();
+            else nextVideo();
+        };
         var directFailTimer = window.setTimeout(function () {
             if (!directReady) {
-                state.failedVideos[item.kind + ":" + (item.id || item.url)] = true;
-                if (state.inPriority) finishPriority();
-                else if (state.inScheduled) finishScheduledBreak();
-                else nextVideo();
+                handleDirectFail("Tiempo de espera agotado al cargar video");
             }
-        }, 6000);
+        }, 12000);
         filePlayer.oncanplay = function () {
+            directReady = true;
+            window.clearTimeout(directFailTimer);
+        };
+        filePlayer.onplaying = function () {
             directReady = true;
             window.clearTimeout(directFailTimer);
         };
         filePlayer.onerror = function () {
             window.clearTimeout(directFailTimer);
-            state.failedVideos[item.kind + ":" + (item.id || item.url)] = true;
-            if (state.inPriority) finishPriority();
-            else if (state.inScheduled) finishScheduledBreak();
-            else nextVideo();
+            handleDirectFail("Formato no compatible o enlace inaccesible");
         };
         filePlayer.onended = function () {
             window.clearTimeout(directFailTimer);
@@ -1830,8 +1875,93 @@
         scheduleNextPreload();
     }
 
+    function showVideoToast(text, kind, durationMs) {
+        var el = $("video-toast");
+        if (!el || !text) return;
+        el.textContent = text;
+        el.className = "video-toast" + (kind === "info" ? " is-info" : "");
+        if (state.toastTimer) {
+            window.clearTimeout(state.toastTimer);
+        }
+        state.toastTimer = window.setTimeout(function () {
+            el.classList.add("hidden");
+            state.toastTimer = null;
+        }, durationMs || 4500);
+    }
+
+    function reportVideoFailure(item, reasonCode, reasonText) {
+        if (!item) return;
+        var key = item.kind + ":" + (item.id || item.url);
+        state.failedVideos[key] = true;
+        var design = (state.config && state.config.design_settings) || {};
+        if (design.show_video_errors !== false) {
+            showVideoToast("⚠ Video no reproducible: " + (item.title || "Video") + " (" + reasonText + "). Saltando...", "warn", 5500);
+        }
+        if (!previewCompanyId && state.uuid && !state.reportedErrors[key]) {
+            state.reportedErrors[key] = true;
+            fetch(API_URL + "/devices/" + encodeURIComponent(state.uuid) + "/video-error", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    title: item.title || "Video",
+                    url: item.url || "",
+                    reason: reasonCode + " - " + reasonText
+                })
+            }).catch(function () {});
+        }
+    }
+
+    function getYoutubeTargetVolume() {
+        var preamp = Number(state.audioPreamp);
+        if (!isFinite(preamp)) preamp = 100;
+        preamp = Math.max(0, Math.min(200, preamp));
+        if (state.audioAutoEq) {
+            return Math.min(100, Math.max(0, Math.round(preamp * 0.85)));
+        }
+        return Math.min(100, Math.max(0, Math.round(preamp)));
+    }
+
+    function applyAudioSettings(design) {
+        if (design) {
+            if (typeof design.audio_auto_equalizer === "boolean") {
+                state.audioAutoEq = design.audio_auto_equalizer;
+            }
+            if (design.audio_preamp !== undefined && design.audio_preamp !== null) {
+                var p = Number(design.audio_preamp);
+                if (isFinite(p)) state.audioPreamp = Math.max(0, Math.min(200, p));
+            }
+        }
+        var preampRatio = Math.max(0, Math.min(2.0, state.audioPreamp / 100));
+        if (state.audioPipeline) {
+            var pl = state.audioPipeline;
+            var now = pl.ctx.currentTime;
+            pl.preampGain.gain.setTargetAtTime(preampRatio, now, 0.08);
+            if (state.audioAutoEq) {
+                pl.lowShelf.gain.setTargetAtTime(-1.5, now, 0.1);
+                pl.midPresence.gain.setTargetAtTime(2.0, now, 0.1);
+                pl.highShelf.gain.setTargetAtTime(1.0, now, 0.1);
+                pl.comp.ratio.setTargetAtTime(4, now, 0.1);
+            } else {
+                pl.lowShelf.gain.setTargetAtTime(0, now, 0.1);
+                pl.midPresence.gain.setTargetAtTime(0, now, 0.1);
+                pl.highShelf.gain.setTargetAtTime(0, now, 0.1);
+                pl.comp.ratio.setTargetAtTime(1, now, 0.1);
+                pl.agcGain.gain.setTargetAtTime(1.0, now, 0.1);
+            }
+        }
+        if (state.playerReady && state.player && state.player.setVolume) {
+            try {
+                state.player.setVolume(getYoutubeTargetVolume());
+            } catch (e) {}
+        }
+    }
+
     function boostDirectAudio(videoEl) {
-        if (!videoEl || videoEl.__vsAudioBoosted) return;
+        if (!videoEl) return;
+        if (videoEl.__vsAudioBoosted) {
+            applyAudioSettings();
+            return;
+        }
         try {
             var AudioCtx = window.AudioContext || window.webkitAudioContext;
             if (!AudioCtx) return;
@@ -1841,18 +1971,96 @@
                 ctx.resume().catch(function () {});
             }
             var src = ctx.createMediaElementSource(videoEl);
+
+            // EQ de 3 bandas para claridad de voz y control de graves en TV
+            var lowShelf = ctx.createBiquadFilter();
+            lowShelf.type = "lowshelf";
+            lowShelf.frequency.value = 100;
+            lowShelf.gain.value = state.audioAutoEq ? -1.5 : 0;
+
+            var midPresence = ctx.createBiquadFilter();
+            midPresence.type = "peaking";
+            midPresence.frequency.value = 2400;
+            midPresence.Q.value = 0.9;
+            midPresence.gain.value = state.audioAutoEq ? 2.0 : 0;
+
+            var highShelf = ctx.createBiquadFilter();
+            highShelf.type = "highshelf";
+            highShelf.frequency.value = 8000;
+            highShelf.gain.value = state.audioAutoEq ? 1.0 : 0;
+
+            // Compresor suave
             var comp = ctx.createDynamicsCompressor();
             comp.threshold.value = -24;
-            comp.knee.value = 18;
-            comp.ratio.value = 6;
-            comp.attack.value = 0.003;
+            comp.knee.value = 20;
+            comp.ratio.value = state.audioAutoEq ? 4 : 1;
+            comp.attack.value = 0.005;
             comp.release.value = 0.25;
-            var gain = ctx.createGain();
-            gain.gain.value = 2.2;
-            src.connect(comp);
-            comp.connect(gain);
-            gain.connect(ctx.destination);
+
+            // Nivelador dinámico (AGC) + Analizador RMS
+            var agcGain = ctx.createGain();
+            agcGain.gain.value = 1.0;
+
+            var analyser = ctx.createAnalyser();
+            analyser.fftSize = 1024;
+            var dataBuf = new Uint8Array(analyser.fftSize);
+
+            // Limitador de seguridad para evitar saturación con el preamplificador
+            var limiter = ctx.createDynamicsCompressor();
+            limiter.threshold.value = -2.0;
+            limiter.knee.value = 0;
+            limiter.ratio.value = 20;
+            limiter.attack.value = 0.001;
+            limiter.release.value = 0.08;
+
+            // Preamplificador general configurable (0%..200%)
+            var preampGain = ctx.createGain();
+            preampGain.gain.value = Math.max(0, Math.min(2.0, (state.audioPreamp || 100) / 100));
+
+            src.connect(lowShelf);
+            lowShelf.connect(midPresence);
+            midPresence.connect(highShelf);
+            highShelf.connect(comp);
+            comp.connect(analyser);
+            comp.connect(agcGain);
+            agcGain.connect(limiter);
+            limiter.connect(preampGain);
+            preampGain.connect(ctx.destination);
+
+            var pipeline = {
+                ctx: ctx,
+                src: src,
+                lowShelf: lowShelf,
+                midPresence: midPresence,
+                highShelf: highShelf,
+                comp: comp,
+                agcGain: agcGain,
+                limiter: limiter,
+                preampGain: preampGain,
+                analyser: analyser,
+                dataBuf: dataBuf,
+                currentAgc: 1.0
+            };
+            state.audioPipeline = pipeline;
             videoEl.__vsAudioBoosted = true;
+
+            window.setInterval(function () {
+                if (!state.audioAutoEq || videoEl.paused || videoEl.ended || state.muted) return;
+                if (ctx.state === "suspended") return;
+                analyser.getByteTimeDomainData(dataBuf);
+                var sumSq = 0;
+                for (var i = 0; i < dataBuf.length; i++) {
+                    var norm = (dataBuf[i] - 128) / 128;
+                    sumSq += norm * norm;
+                }
+                var rms = Math.sqrt(sumSq / dataBuf.length);
+                if (rms < 0.008) return; // Ignorar silencios
+                var targetRms = 0.15;
+                var desired = Math.min(2.8, Math.max(0.35, targetRms / rms));
+                var alpha = desired < pipeline.currentAgc ? 0.22 : 0.08;
+                pipeline.currentAgc = pipeline.currentAgc + (desired - pipeline.currentAgc) * alpha;
+                agcGain.gain.setTargetAtTime(pipeline.currentAgc, ctx.currentTime, 0.12);
+            }, 180);
         } catch (e) {
             // Si el origen no soporta Web Audio CORS, se reproduce normalmente con volume=1
         }
@@ -2880,25 +3088,19 @@
                 return;
             }
 
-            /* ---------- Control de volumen ---------- */
+            /* ---------- Control de volumen / preamplificador ---------- */
             if (code === "VolumeUp" || key === "volumeup") {
                 e.preventDefault();
-                try {
-                    if (state.player && state.playerReady) {
-                        var vol = state.player.getVolume();
-                        state.player.setVolume(Math.min(100, vol + 10));
-                    }
-                } catch (err) { console.warn("Volumen error", err); }
+                state.audioPreamp = Math.min(200, (state.audioPreamp || 100) + 10);
+                applyAudioSettings();
+                showVideoToast("🔊 Preamplificador: " + state.audioPreamp + "%", "info", 2000);
                 return;
             }
             if (code === "VolumeDown" || key === "volumedown") {
                 e.preventDefault();
-                try {
-                    if (state.player && state.playerReady) {
-                        var vol = state.player.getVolume();
-                        state.player.setVolume(Math.max(0, vol - 10));
-                    }
-                } catch (err) { console.warn("Volumen error", err); }
+                state.audioPreamp = Math.max(0, (state.audioPreamp || 100) - 10);
+                applyAudioSettings();
+                showVideoToast("🔉 Preamplificador: " + state.audioPreamp + "%", "info", 2000);
                 return;
             }
             if (code === "VolumeMute" || key === "volumemute") {

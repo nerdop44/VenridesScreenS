@@ -16,6 +16,8 @@ class VScreenSDevice(models.Model):
     is_active = fields.Boolean(string="Activa", default=True)
     last_ip = fields.Char(string="Última IP")
     ping_requested_at = fields.Datetime(string="Ping solicitado")
+    last_video_error = fields.Text(string="Último Error de Video", readonly=True)
+    last_video_error_at = fields.Datetime(string="Fecha Último Error", readonly=True)
 
     is_online = fields.Boolean(string="En línea", compute="_compute_is_online")
     is_effective = fields.Boolean(
@@ -66,4 +68,6 @@ class VScreenSDevice(models.Model):
             "last_ping": fields.Datetime.to_string(self.last_ping) if self.last_ping else None,
             "is_online": self.is_online,
             "is_active": self.is_active,
+            "last_video_error": self.last_video_error or "",
+            "last_video_error_at": fields.Datetime.to_string(self.last_video_error_at) if self.last_video_error_at else None,
         }

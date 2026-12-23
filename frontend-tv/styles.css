@@ -1098,6 +1098,36 @@ input {
     font-weight: 800;
 }
 
+.video-toast {
+    position: absolute;
+    left: 22px;
+    bottom: 66px;
+    z-index: 16;
+    max-width: min(560px, 72vw);
+    padding: 10px 16px;
+    border-radius: 12px;
+    background: rgba(10, 14, 26, 0.9);
+    border: 1px solid rgba(245, 158, 11, 0.55);
+    color: #fef3c7;
+    font-size: 0.88rem;
+    font-weight: 600;
+    line-height: 1.35;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    pointer-events: none;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.video-toast.is-info {
+    border-color: rgba(16, 185, 129, 0.55);
+    color: #d1fae5;
+}
+
+.video-toast.hidden {
+    display: none;
+}
+
 /* ==========================================================================
    Barra inferior
    ========================================================================== */
